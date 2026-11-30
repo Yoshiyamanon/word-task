@@ -245,15 +245,19 @@ const browserCheck = {
 
 const consent = {
   type: jsPsychHtmlButtonResponse,
-  stimulus: `
-    <div class="inst">
-      <h2>研究への参加について</h2>
-      <p>（ここに倫理審査で承認された説明文を入れてください：目的、所要時間、任意参加であること、
-      途中でやめても不利益がないこと、データの扱い、問い合わせ先など）</p>
-      <p>以上の内容を理解し、研究に参加することに同意しますか？</p>
-    </div>`,
-  choices: ['同意して参加する', '同意しない'],
+  stimulus: CONSENT_HTML,
+  choices: ['同意して参加する', '参加しない'],
   data: { task: 'consent' },
+  on_load: () => {
+    // チェックを入れるまで「同意して参加する」を押せないようにする
+    const box = document.getElementById('consent-checkbox');
+    const agree = document.querySelector('#jspsych-html-button-response-button-0 button');
+    if (box && agree) {
+      agree.disabled = true;
+      box.addEventListener('change', () => { agree.disabled = !box.checked; });
+    }
+    window.scrollTo(0, 0);
+  },
   on_finish: d => {
     if (d.response !== 0) jsPsych.endExperiment('<p>ご協力ありがとうございました。このページを閉じてください。</p>');
     else showAbort(true);
@@ -375,7 +379,10 @@ const endScreen = {
   type: jsPsychHtmlKeyboardResponse,
   stimulus: () => sendStatus === 'ok'
     ? `<div class="inst"><h2>課題は終了です</h2>
-        <p>ご協力ありがとうございました。データは正常に送信されました。このページを閉じてください。</p></div>`
+        <p>ご協力ありがとうございました。データは正常に送信されました。</p>
+        <p>参加者番号：<b>${PARTICIPANT_ID}</b></p>
+        <p style="font-size:15px;color:#666">同意を取り消したい場合は、この番号を説明画面に書かれた問い合わせ先へ連絡してください。</p>
+        <p>このページを閉じてください。</p></div>`
     : `<div class="inst"><h2>課題は終了です</h2>
         <p style="color:#dc2626">データの自動送信に失敗しました。</p>
         <p>お手数ですが、下のボタンでファイルを保存し、実験者に送ってください。</p>
