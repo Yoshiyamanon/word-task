@@ -182,6 +182,30 @@ function makeTrialTimeline(withFeedback) {
   return tl;
 }
 
+// ---------- 中止ボタン ----------
+// 同意のあと〜本番の終わりまで、画面右上に表示する。
+// 中止した場合はデータを送信せずに終了する（途中までの回答は保存しない）。
+const abortBtn = document.createElement('button');
+abortBtn.textContent = '実験を中止する';
+abortBtn.type = 'button';
+abortBtn.style.cssText = 'position:fixed;top:12px;right:12px;z-index:1000;display:none;' +
+  'padding:6px 14px;font-size:14px;color:#555;background:#fff;border:1px solid #bbb;' +
+  'border-radius:6px;cursor:pointer;';
+document.body.appendChild(abortBtn);
+const showAbort = on => { abortBtn.style.display = on ? 'block' : 'none'; };
+
+abortBtn.addEventListener('click', () => {
+  const ok = window.confirm('実験を中止しますか？\n\n中止すると、ここまでの回答は保存されずに終了します。');
+  if (!ok) { abortBtn.blur(); return; }
+  showAbort(false);
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  jsPsych.endExperiment(
+    '<div class="inst"><h2>実験を中止しました</h2>' +
+    '<p>ご協力ありがとうございました。回答は保存されていません。</p>' +
+    '<p>このページを閉じてください。</p></div>'
+  );
+});
+
 // ---------- 画面 ----------
 const setupError = (!PARTICIPANT_ID || !EXP_FOOD)
   ? 'URLの指定（id= / food=）が足りません。実験者から受け取ったURLでアクセスしてください。'
@@ -232,6 +256,7 @@ const consent = {
   data: { task: 'consent' },
   on_finish: d => {
     if (d.response !== 0) jsPsych.endExperiment('<p>ご協力ありがとうございました。このページを閉じてください。</p>');
+    else showAbort(true);
   }
 };
 
@@ -251,6 +276,7 @@ const instructions = {
       <p>単語であれば <kbd>${WORD_KEY.toUpperCase()}</kbd> キー、<br>
          単語でなければ <kbd>${NONWORD_KEY.toUpperCase()}</kbd> キーを押してください。</p>
       <p>写真には反応する必要はありませんが、画面から目を離さないでください。</p>
+      <p style="font-size:15px;color:#666">途中でやめたくなったときは、画面右上の「実験を中止する」を押してください。</p>
     </div>`,
     `<div class="inst">
       <p>左右の人差し指をそれぞれ <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と
@@ -311,7 +337,8 @@ function getRows() {
 const sendingScreen = {
   type: jsPsychHtmlKeyboardResponse,
   stimulus: '<p>データを送信しています。ページを閉じずにお待ちください…</p>',
-  choices: 'NO_KEYS', trial_duration: 300
+  choices: 'NO_KEYS', trial_duration: 300,
+  on_start: () => showAbort(false)
 };
 
 const saveData = {
