@@ -2,16 +2,72 @@
 // 参加者番号の一覧（事前に割り振る）
 // 参加者は最初の画面で番号を入力し、その番号の設定で課題が始まる。
 //
-//   group  … 実験群/統制群などのラベル（記録用。メニューは同じ）
-//   task   … '1' = 課題①、'2' = 課題②
-//   food   … 実験写真の食べ物のキー（stimuli.js の FOOD_KEYS。一覧にない食べ物は好きな英字で）
-//   regret … 事前アンケートで「食べ過ぎて後悔した」ほかの食べ物のキー（なければ []）
+//   group     … 'exp' = 実験群（後悔した経験を思い出して書く）/ 'ctrl' = 統制群（食品の説明を書く）
+//   cb        … キー割り当て '1' = F:単語・J:非単語 / '2' = J:単語・F:非単語
+//   food      … 実験写真の食べ物のキー（stimuli.js の FOOD_KEYS。一覧にない食べ物は好きな英字で）
+//   food_name … 記述課題の文章に出す食べ物の名前（例：'ラーメン'）
+//   regret    … 事前アンケートで「食べ過ぎて後悔した」ほかの食べ物のキー（なければ []）
 //
+// A001〜A050 の group と cb は、ブロックサイズ4のブロックランダム化で決めたもの
+// （実験群25・統制群25。キー割り当ては各群の中で半々）。参加者には来た順に番号を渡す。
+// food・food_name・regret は、事前アンケートが届いたら書き足す（food が空の番号は課題を始められない）。
 // 実験写真は img/exp/<参加者番号>/01.jpg〜20.jpg に置く。
 // ※ このファイルは公開されるので、氏名や学籍番号は書かないこと。
 // =============================================================
 const PARTICIPANTS = {
-  'test01': { group: 'test', task: '1', food: 'buldak', regret: ['cake'] },
-  // 'A001': { group: 'exp',  task: '1', food: 'ramen',  regret: ['cake', 'pudding'] },
-  // 'A002': { group: 'ctrl', task: '1', food: 'cake',   regret: [] },
+  // テスト用（本番のデータとは group が違うので分かれる）
+  'test01': { group: 'test', cb: '', food: 'buldak', food_name: 'ブルダック炒め麺', regret: ['cake'] },
+  'testexp':  { group: 'exp',  cb: '1', food: 'buldak', food_name: 'ブルダック炒め麺', regret: ['cake'], photos: 'test01' },
+  'testctrl': { group: 'ctrl', cb: '2', food: 'buldak', food_name: 'ブルダック炒め麺', regret: ['cake'], photos: 'test01' },
+
+  'A001': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A002': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A003': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A004': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A005': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A006': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A007': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A008': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A009': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A010': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A011': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A012': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A013': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A014': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A015': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A016': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A017': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A018': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A019': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A020': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A021': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A022': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A023': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A024': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A025': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A026': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A027': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A028': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A029': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A030': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A031': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A032': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A033': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A034': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A035': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A036': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A037': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A038': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A039': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A040': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A041': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A042': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A043': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A044': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A045': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A046': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A047': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A048': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A049': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A050': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
 };

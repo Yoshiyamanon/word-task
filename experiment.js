@@ -3,13 +3,12 @@
 // GitHub Pages で公開し、結果を Google Apps Script 経由で
 // スプレッドシートに保存する。
 //
-// 流れ：説明と同意 → 参加者番号の入力 → （番号の設定を読み込み）→ 課題
-// 参加者番号ごとの設定は participants.js に書く。
+// 流れ：説明と同意 → 参加者番号の入力 →
+//       課題①（練習＋2ブロック）→ 記述課題（群で内容が違う）→ 課題②（2ブロック）→ 送信
+// 参加者番号ごとの設定は participants.js、記述課題の文章は writing.js に書く。
 //
 // 配布するURL（全員共通）：https://yoshiyamanon.github.io/word-task/
 //   任意：?id=A001 を付けると番号が入力済みになる
-//         ?task=2 を付けると participants.js の task より優先される
-//         ?cb=1 / ?cb=2 でキー割り当てを固定（1 = F:単語、2 = J:単語。省略するとランダム）
 // =============================================================
 
 // ---------- 設定 ----------
@@ -30,21 +29,16 @@ const CONFIG = {
 const params = new URLSearchParams(window.location.search);
 const START_TIME = new Date().toISOString();
 
-// ---------- キー割り当て ----------
-let wordOnLeft;
-if (params.get('cb') === '1') wordOnLeft = true;
-else if (params.get('cb') === '2') wordOnLeft = false;
-else wordOnLeft = Math.random() < 0.5;
-const WORD_KEY    = wordOnLeft ? CONFIG.KEY_LEFT  : CONFIG.KEY_RIGHT;
-const NONWORD_KEY = wordOnLeft ? CONFIG.KEY_RIGHT : CONFIG.KEY_LEFT;
-const KEY_MAPPING_LABEL = `${WORD_KEY.toUpperCase()}=word/${NONWORD_KEY.toUpperCase()}=nonword`;
-
 // ---------- 参加者ごとの設定（番号の入力後に決まる） ----------
 let PARTICIPANT_ID = '';
 let GROUP = '';
-let TASK = '1';
 let EXP_FOOD = '';
+let FOOD_NAME = '';
+let PHOTO_DIR = '';      // 実験写真のフォルダ名（ふつうは参加者番号と同じ）
 let REGRET_FOODS = [];
+let WORD_KEY = CONFIG.KEY_LEFT;
+let NONWORD_KEY = CONFIG.KEY_RIGHT;
+let KEY_MAPPING_LABEL = '';
 
 function normalizeId(s) {
   // 全角英数字を半角にし、前後の空白を取る
@@ -61,10 +55,16 @@ function findParticipant(input) {
 function applyParticipant(p) {
   PARTICIPANT_ID = p.id;
   GROUP = p.group || '';
-  TASK = (params.get('task') === '1' || params.get('task') === '2') ? params.get('task')
-       : (String(p.task) === '2' ? '2' : '1');
   EXP_FOOD = p.food || '';
+  FOOD_NAME = p.food_name || p.food || '';
+  PHOTO_DIR = p.photos || p.id;
   REGRET_FOODS = Array.isArray(p.regret) ? p.regret : [];
+  // キー割り当て：participants.js の cb（1 = F:単語、2 = J:単語）。なければランダム
+  const cb = String(p.cb || params.get('cb') || '');
+  const wordOnLeft = cb === '1' ? true : cb === '2' ? false : Math.random() < 0.5;
+  WORD_KEY    = wordOnLeft ? CONFIG.KEY_LEFT  : CONFIG.KEY_RIGHT;
+  NONWORD_KEY = wordOnLeft ? CONFIG.KEY_RIGHT : CONFIG.KEY_LEFT;
+  KEY_MAPPING_LABEL = `${WORD_KEY.toUpperCase()}=word/${NONWORD_KEY.toUpperCase()}=nonword`;
 }
 
 // ---------- 統制写真の差し替え ----------
@@ -91,20 +91,19 @@ function buildReplacements() {
 
 const pad2 = n => String(n).padStart(2, '0');
 const controlFile = key => `img/control/${key}.jpg`;
+const expFile = n => `img/exp/${PHOTO_DIR}/${pad2(n)}.jpg`;
 
 // ---------- 試行リスト ----------
-function buildTrials() {
-  const replacements = buildReplacements();
-  const practiceKey = (EXP_FOOD === PRACTICE_FOOD) ? PRACTICE_FOOD_ALT : PRACTICE_FOOD;
-
-  const buildBlock = blockNo => MENUS[TASK][String(blockNo)].map(t => {
+// taskNo：'1' = 課題①（1回目）、'2' = 課題②（2回目）
+function buildTaskTrials(taskNo, replacements) {
+  const buildBlock = blockNo => MENUS[taskNo][String(blockNo)].map(t => {
     const lexicality = t.type === '非単語' ? 'nonword' : 'word';
     let prime_condition, prime_food, prime_file, prime_photo_no = '', replaced_from = '';
     if (t.prime === 'EXP') {
       prime_condition = 'exp';
       prime_food = EXP_FOOD;
       prime_photo_no = expPhotoNumber(t.target, blockNo);
-      prime_file = `img/exp/${PARTICIPANT_ID}/${pad2(prime_photo_no)}.jpg`;
+      prime_file = expFile(prime_photo_no);
     } else {
       prime_condition = 'control';
       const orig = FOOD_KEYS[t.prime];
@@ -113,21 +112,23 @@ function buildTrials() {
       prime_file = controlFile(prime_food);
     }
     return {
-      block: blockNo, menu_no: t.no,
+      ldt_task: taskNo, block: blockNo, menu_no: t.no,
       prime_condition, prime_food, prime_photo_no, prime_file, replaced_from,
       target: t.target, target_type: TYPE_LABEL[t.type], lexicality,
       correct_key: lexicality === 'word' ? WORD_KEY : NONWORD_KEY
     };
   });
-
-  const practice = PRACTICE.map((p, i) => ({
-    block: 0, menu_no: i + 1,
+  return [buildBlock(1), buildBlock(2)];
+}
+function buildPractice() {
+  const practiceKey = (EXP_FOOD === PRACTICE_FOOD) ? PRACTICE_FOOD_ALT : PRACTICE_FOOD;
+  return PRACTICE.map((p, i) => ({
+    ldt_task: '1', block: 0, menu_no: i + 1,
     prime_condition: 'practice', prime_food: practiceKey, prime_photo_no: '',
     prime_file: controlFile(practiceKey), replaced_from: '',
     target: p.target, target_type: 'practice', lexicality: p.lexicality,
     correct_key: p.lexicality === 'word' ? WORD_KEY : NONWORD_KEY
   }));
-  return { practice, block1: buildBlock(1), block2: buildBlock(2) };
 }
 
 // ---------- 共通の状態 ----------
@@ -136,13 +137,10 @@ let ENV = {};
 let sendStatus = '';
 let aborted = false;
 let readyForTask = false;
-
-const reminderHTML =
-  `<div class="key-reminder">${WORD_KEY.toUpperCase()}：単語　／　${NONWORD_KEY.toUpperCase()}：単語ではない</div>`;
-const keyText = `単語なら <kbd>${WORD_KEY.toUpperCase()}</kbd>、単語でなければ <kbd>${NONWORD_KEY.toUpperCase()}</kbd> です。`;
+let WRITING_RESULT = {};
 
 // ---------- 中止ボタン ----------
-// 同意のあと〜本番の終わりまで、画面右上に表示する。
+// 同意のあと〜課題の終わりまで、画面右上に表示する。
 // 中止した場合はデータを送信せずに終了する（途中までの回答は保存しない）。
 const abortBtn = document.createElement('button');
 abortBtn.textContent = '実験を中止する';
@@ -212,7 +210,7 @@ function runIntro() {
     }
   };
 
-  // 参加者番号の入力（一覧にない番号ならもう一度）
+  // 参加者番号の入力（一覧にない番号・準備ができていない番号ならもう一度）
   let idError = '';
   const idForm = {
     type: jsPsychSurveyHtmlForm,
@@ -231,10 +229,14 @@ function runIntro() {
     autofocus: 'pid-input',
     data: { task: 'id_entry' },
     on_finish: d => {
-      const p = findParticipant(d.response.pid);
-      if (p) { applyParticipant(p); idError = ''; readyForTask = true; }
-      else {
-        idError = `「${normalizeId(d.response.pid)}」は登録されていない番号です。もう一度確かめて入力してください。`;
+      const input = normalizeId(d.response.pid);
+      const p = findParticipant(input);
+      if (!p) {
+        idError = `「${input}」は登録されていない番号です。もう一度確かめて入力してください。`;
+      } else if (!p.food) {
+        idError = `番号「${p.id}」は、まだ準備ができていません。お手数ですが実験者に連絡してください。`;
+      } else {
+        applyParticipant(p); idError = ''; readyForTask = true;
       }
     }
   };
@@ -244,15 +246,27 @@ function runIntro() {
 }
 
 // =============================================================
-// 後半：番号の設定で課題を作って実行
+// 後半：課題① → 記述課題 → 課題② → 送信
 // =============================================================
 function runTask() {
-  const { practice, block1, block2 } = buildTrials();
+  const replacements = buildReplacements();
+  const practice = buildPractice();
+  const [t1b1, t1b2] = buildTaskTrials('1', replacements);
+  const [t2b1, t2b2] = buildTaskTrials('2', replacements);
 
   document.getElementById('jspsych-target').innerHTML = '';   // 前半の画面を消してから作り直す
   jsPsych = initJsPsych({ display_element: 'jspsych-target' });
   jsPsych.data.addProperties({ participant_id: PARTICIPANT_ID });
   const v = jsPsych.timelineVariable;
+
+  const reminderHTML =
+    `<div class="key-reminder">${WORD_KEY.toUpperCase()}：単語　／　${NONWORD_KEY.toUpperCase()}：単語ではない</div>`;
+  const keyText = `単語なら <kbd>${WORD_KEY.toUpperCase()}</kbd>、単語でなければ <kbd>${NONWORD_KEY.toUpperCase()}</kbd> です。`;
+  const space = text => ({
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `<div class="inst">${text}<p>準備ができたら<b>スペースキー</b>を押してください。</p></div>`,
+    choices: [' '], data: { task: 'screen' }
+  });
 
   function makeTrialTimeline(withFeedback) {
     const tl = [
@@ -277,7 +291,7 @@ function runTask() {
         response_ends_trial: true,
         data: {
           task: 'target',
-          block: v('block'), menu_no: v('menu_no'),
+          ldt_task: v('ldt_task'), block: v('block'), menu_no: v('menu_no'),
           prime_condition: v('prime_condition'), prime_food: v('prime_food'),
           prime_photo_no: v('prime_photo_no'), prime_file: v('prime_file'),
           replaced_from: v('replaced_from'),
@@ -311,9 +325,66 @@ function runTask() {
     });
     return tl;
   }
+  const block = trials => ({ timeline: makeTrialTimeline(false), timeline_variables: trials });
 
-  const allImages = [...new Set([...practice, ...block1, ...block2].map(t => t.prime_file))];
+  // ---- 記述課題 ----
+  const W = WRITING[GROUP] || WRITING.other;
+  const promptHTML = W.prompt.replace(/\{food\}/g, FOOD_NAME);
+  let writingTimer = null;
+  let writingStart = 0;
+  const writing = {
+    type: jsPsychSurveyHtmlForm,
+    preamble: `
+      <div class="inst" style="max-width:820px">
+        <h2>${W.title}</h2>
+        <div style="text-align:center;margin:8px 0 12px">
+          <img src="${expFile(1)}" style="width:260px;height:260px;object-fit:contain">
+        </div>
+        <p>${promptHTML}</p>
+        <p style="font-size:15px;color:#666">${Math.round(WRITING.MIN_SECONDS / 60)}分以上、${WRITING.MIN_CHARS}文字以上書くと「次へ」が押せるようになります。
+        書き終わらなくても、時間がたって文字数を満たせば先へ進めます。</p>
+      </div>`,
+    html: `
+      <textarea name="text" id="writing-text" rows="10"
+        style="width:min(820px,90vw);font-size:16px;line-height:1.7;padding:10px"></textarea>
+      <p id="writing-status" style="font-size:15px;color:#666;margin:6px 0 0"></p>`,
+    button_label: '次へ',
+    autofocus: 'writing-text',
+    data: { task: 'writing' },
+    on_load: () => {
+      writingStart = performance.now();
+      const btn = document.getElementById('jspsych-survey-html-form-next');
+      const ta = document.getElementById('writing-text');
+      const status = document.getElementById('writing-status');
+      const update = () => {
+        const sec = (performance.now() - writingStart) / 1000;
+        const n = ta.value.replace(/\s/g, '').length;
+        const leftSec = Math.max(0, Math.ceil(WRITING.MIN_SECONDS - sec));
+        const ok = leftSec === 0 && n >= WRITING.MIN_CHARS;
+        btn.disabled = !ok;
+        status.textContent = `${n}文字` +
+          (leftSec > 0 ? `　／　あと${Math.floor(leftSec / 60)}分${String(leftSec % 60).padStart(2, '0')}秒` : '') +
+          (n < WRITING.MIN_CHARS ? `　／　あと${WRITING.MIN_CHARS - n}文字` : '') +
+          (ok ? '　―　「次へ」を押せます' : '');
+      };
+      update();
+      writingTimer = setInterval(update, 500);
+      ta.addEventListener('input', update);
+    },
+    on_finish: d => {
+      clearInterval(writingTimer);
+      const text = String(d.response.text || '');
+      WRITING_RESULT = {
+        writing_type: GROUP === 'exp' ? 'recall_regret' : GROUP === 'ctrl' ? 'describe_food' : 'other',
+        writing_text: text,
+        writing_chars: text.replace(/\s/g, '').length,
+        writing_seconds: Math.round((performance.now() - writingStart) / 1000)
+      };
+    }
+  };
 
+  // ---- 画面 ----
+  const allImages = [...new Set([...practice, ...t1b1, ...t1b2, ...t2b1, ...t2b2].map(t => t.prime_file).concat([expFile(1)]))];
   const preload = {
     type: jsPsychPreload,
     images: allImages,
@@ -334,7 +405,8 @@ function runTask() {
     pages: [
       `<div class="inst">
         <h2>課題の説明</h2>
-        <p>画面中央に「＋」が出た後、食べ物の写真が表示され、続いて<b>ひらがなの文字列</b>が表示されます。</p>
+        <p>この実験は、<b>「言葉の判断の課題」→「書く課題」→「もう一度、言葉の判断の課題」</b>の順に進みます。</p>
+        <p>言葉の判断の課題では、画面中央に「＋」が出た後、食べ物の写真が表示され、続いて<b>ひらがなの文字列</b>が表示されます。</p>
         <p>その文字列が<b>日本語の単語かどうか</b>を、できるだけ<b>速く・正確に</b>判断してください。</p>
         <p>単語であれば <kbd>${WORD_KEY.toUpperCase()}</kbd> キー、<br>
            単語でなければ <kbd>${NONWORD_KEY.toUpperCase()}</kbd> キーを押してください。</p>
@@ -352,24 +424,17 @@ function runTask() {
     data: { task: 'instructions' }
   };
 
-  const mainIntro = {
-    type: jsPsychHtmlKeyboardResponse,
-    stimulus: `<div class="inst">
-        <p>練習は終わりです。これから本番です。本番では正解・不正解は表示されません。</p>
-        <p>${keyText}</p>
-        <p>本番は2つのパートに分かれています（各${block1.length}回）。</p>
-        <p>準備ができたら<b>スペースキー</b>を押して始めてください。</p></div>`,
-    choices: [' '], data: { task: 'intro' }
-  };
-
-  const rest = {
-    type: jsPsychHtmlKeyboardResponse,
-    stimulus: `<div class="inst">
-        <p>前半が終わりました。少し休憩してください。</p>
-        <p>${keyText}</p>
-        <p>準備ができたら<b>スペースキー</b>を押して後半を始めてください。</p></div>`,
-    choices: [' '], data: { task: 'rest' }
-  };
+  const n1 = t1b1.length, n2 = t2b1.length;
+  const t1Intro = space(`<p>練習は終わりです。これから<b>1回目</b>の本番です。本番では正解・不正解は表示されません。</p>
+    <p>${keyText}</p><p>2つのパートに分かれています（各${n1}回）。</p>`);
+  const t1Rest = space(`<p>前半が終わりました。少し休憩してください。</p><p>${keyText}</p><p>後半を始めます。</p>`);
+  const writingIntro = space(`<p>1回目の言葉の判断の課題は終わりです。</p>
+    <p>次は<b>書く課題</b>です。キーボードで文章を書いてもらいます。</p>`);
+  const t2Intro = space(`<p>書く課題は終わりです。ありがとうございました。</p>
+    <p>これから<b>2回目</b>の言葉の判断の課題です。やり方は1回目と同じです。</p>
+    <p>左右の人差し指を <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>
+    <p>${keyText}</p><p>2つのパートに分かれています（各${n2}回）。</p>`);
+  const t2Rest = space(`<p>前半が終わりました。少し休憩してください。</p><p>${keyText}</p><p>後半を始めます。</p>`);
 
   const sendingScreen = {
     type: jsPsychHtmlKeyboardResponse,
@@ -385,7 +450,7 @@ function runTask() {
       fetch(CONFIG.GAS_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },  // プリフライトを避ける
-        body: JSON.stringify({ participant_id: PARTICIPANT_ID, rows: getRows() })
+        body: JSON.stringify(buildPayload())
       })
         .then(res => res.json())
         .then(json => { sendStatus = json.status === 'ok' ? 'ok' : 'error'; })
@@ -400,12 +465,12 @@ function runTask() {
   const endScreen = {
     type: jsPsychHtmlKeyboardResponse,
     stimulus: () => sendStatus === 'ok'
-      ? `<div class="inst"><h2>課題は終了です</h2>
+      ? `<div class="inst"><h2>実験は終了です</h2>
           <p>ご協力ありがとうございました。データは正常に送信されました。</p>
           <p>参加者番号：<b>${PARTICIPANT_ID}</b></p>
           <p style="font-size:15px;color:#666">同意を取り消したい場合は、この番号を説明画面に書かれた問い合わせ先へ連絡してください。</p>
           <p>このページを閉じてください。</p></div>`
-      : `<div class="inst"><h2>課題は終了です</h2>
+      : `<div class="inst"><h2>実験は終了です</h2>
           <p style="color:#dc2626">データの自動送信に失敗しました。</p>
           <p>お手数ですが、下のボタンでファイルを保存し、実験者に送ってください。</p>
           <p><button class="jspsych-btn" onclick="downloadBackup()">データを保存する</button></p>
@@ -415,11 +480,10 @@ function runTask() {
 
   jsPsych.run([
     preload, fullscreenOn, instructions,
-    { timeline: makeTrialTimeline(true),  timeline_variables: practice },
-    mainIntro,
-    { timeline: makeTrialTimeline(false), timeline_variables: block1 },
-    rest,
-    { timeline: makeTrialTimeline(false), timeline_variables: block2 },
+    { timeline: makeTrialTimeline(true), timeline_variables: practice },
+    t1Intro, block(t1b1), t1Rest, block(t1b2),
+    writingIntro, writing,
+    t2Intro, block(t2b1), t2Rest, block(t2b2),
     sendingScreen, saveData, fullscreenOff, endScreen
   ]);
 }
@@ -427,7 +491,7 @@ function runTask() {
 // ---------- データ ----------
 function getRows() {
   return jsPsych.data.get().filter({ task: 'target' }).values().map((t, i) => ({
-    participant_id: PARTICIPANT_ID, group: GROUP, task: TASK,
+    participant_id: PARTICIPANT_ID, group: GROUP, task: t.ldt_task,
     start_time: START_TIME, key_mapping: KEY_MAPPING_LABEL,
     exp_food: EXP_FOOD, regret_foods: REGRET_FOODS.join(','),
     block: t.block, menu_no: t.menu_no, trial_no: i + 1,
@@ -443,17 +507,29 @@ function getRows() {
     refresh_rate: ENV.refresh_rate || '', user_agent: navigator.userAgent
   }));
 }
+function buildPayload() {
+  return {
+    participant_id: PARTICIPANT_ID, group: GROUP, exp_food: EXP_FOOD,
+    rows: getRows(),
+    writing: { participant_id: PARTICIPANT_ID, group: GROUP, exp_food: EXP_FOOD, food_name: FOOD_NAME, ...WRITING_RESULT }
+  };
+}
 
-// 送信に失敗したときのためのCSV保存
+// 送信に失敗したときのためのCSV保存（語彙判断の全試行と、記述内容の2ファイル）
 window.downloadBackup = function () {
   const rows = getRows();
   const header = Object.keys(rows[0]);
   const esc = v => `"${String(v).replace(/"/g, '""')}"`;
-  const csv = '﻿' + [header.join(','), ...rows.map(r => header.map(h => esc(r[h])).join(','))].join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = `ldt_${PARTICIPANT_ID}_task${TASK}.csv`;
-  a.click();
+  const save = (name, text) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' }));
+    a.download = name; a.click();
+  };
+  save(`ldt_${PARTICIPANT_ID}.csv`,
+    [header.join(','), ...rows.map(r => header.map(h => esc(r[h])).join(','))].join('\n'));
+  const w = buildPayload().writing;
+  const wh = Object.keys(w);
+  setTimeout(() => save(`writing_${PARTICIPANT_ID}.csv`, [wh.join(','), wh.map(h => esc(w[h])).join(',')].join('\n')), 500);
 };
 
 // ---------- 開始 ----------
