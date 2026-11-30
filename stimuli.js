@@ -42,7 +42,7 @@ const FOOD_KEYS = {
 // 実験写真の食べ物が統制20品目に入っていたときの差し替え（21位）
 const EXP_FOOD_SUBSTITUTE = 'takoyaki';
 // 「食べ過ぎて後悔した」ほかの食べ物の差し替え（予備品目を順番に使う）
-const SPARE_FOODS = ['donut', 'tonkatsu', 'pizza', 'candy', 'chukaman', 'biscuit', 'sandwich', 'sausage'];
+const SPARE_FOODS = ['donut', 'tonkatsu', 'pizza', 'chukaman', 'biscuit', 'sandwich', 'sausage'];  // キャンディは使わない
 // 練習の写真（実験写真が団子の人はソーセージ）
 const PRACTICE_FOOD = 'dango';
 const PRACTICE_FOOD_ALT = 'sausage';
