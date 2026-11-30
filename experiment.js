@@ -8,7 +8,8 @@
 //     id     … 参加者ID
 //     group  … 実験群/統制群などのラベル（記録用。メニューは同じ）
 //     task   … 1 = 課題①、2 = 課題②
-//     food   … 実験写真の食べ物のキー（img/exp/<food>/01〜20.jpg を使う）
+//     food   … 実験写真の食べ物のキー（統制写真の差し替え判定と記録に使う）
+//     ※ 実験写真は img/exp/<id>/01.jpg〜20.jpg（参加者IDのフォルダ）を使う
 //     regret … 事前アンケートで「食べ過ぎて後悔した」ほかの食べ物のキー（カンマ区切り・任意）
 //     cb     … キー割り当て 1 = F:単語 / 2 = J:単語（省略するとランダム）
 // =============================================================
@@ -30,7 +31,7 @@ const CONFIG = {
 
 // ---------- URLパラメータ ----------
 const params = new URLSearchParams(window.location.search);
-const PARTICIPANT_ID = params.get('id') || ('P' + Date.now().toString(36));
+const PARTICIPANT_ID = (params.get('id') || '').trim();
 const GROUP = params.get('group') || '';
 const TASK = params.get('task') === '2' ? '2' : '1';
 const EXP_FOOD = (params.get('food') || '').trim();
@@ -75,7 +76,7 @@ const REPLACEMENTS = buildReplacements();
 const PRACTICE_PHOTO_KEY = (EXP_FOOD === PRACTICE_FOOD) ? PRACTICE_FOOD_ALT : PRACTICE_FOOD;
 
 const pad2 = n => String(n).padStart(2, '0');
-const expPhotoFile = n => `img/exp/${EXP_FOOD}/${pad2(n)}.jpg`;
+const expPhotoFile = n => `img/exp/${PARTICIPANT_ID}/${pad2(n)}.jpg`;
 const controlFile = key => `img/control/${key}.jpg`;
 
 // ---------- 試行リスト ----------
@@ -182,8 +183,8 @@ function makeTrialTimeline(withFeedback) {
 }
 
 // ---------- 画面 ----------
-const setupError = !EXP_FOOD
-  ? 'URLに実験写真の指定（food=）がありません。実験者から受け取ったURLでアクセスしてください。'
+const setupError = (!PARTICIPANT_ID || !EXP_FOOD)
+  ? 'URLの指定（id= / food=）が足りません。実験者から受け取ったURLでアクセスしてください。'
   : null;
 
 const errorScreen = {
