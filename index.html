@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>語彙判断課題</title>
+
+  <!-- jsPsych 7 本体とプラグイン（CDN） -->
+  <script src="https://unpkg.com/jspsych@7.3.4"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-preload@1"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-browser-check@1"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-fullscreen@1"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-html-button-response@1"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@1"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-image-keyboard-response@1"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-instructions@1"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-call-function@1"></script>
+  <link href="https://unpkg.com/jspsych@7.3.4/css/jspsych.css" rel="stylesheet">
+
+  <style>
+    body { background: #ffffff; }
+    .jspsych-display-element { font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; }
+    .fixation { font-size: 60px; font-weight: bold; }
+    .target   { font-size: 56px; letter-spacing: 0.05em; }
+    .feedback { font-size: 40px; }
+    .key-reminder { position: fixed; bottom: 40px; left: 0; right: 0; font-size: 18px; color: #666; }
+    .inst { max-width: 760px; text-align: left; line-height: 1.9; font-size: 18px; }
+    .inst kbd { border: 1px solid #999; border-radius: 4px; padding: 1px 8px; background: #f4f4f4; }
+  </style>
+</head>
+<body>
+  <script src="menus.js"></script>
+  <script src="stimuli.js"></script>
+  <script src="experiment.js"></script>
+</body>
+</html>
