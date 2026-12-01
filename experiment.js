@@ -138,6 +138,8 @@ let sendStatus = '';
 let aborted = false;
 let readyForTask = false;
 let WRITING_RESULT = {};
+let WRITING_ANSWERS = [];   // 想起課題の回答（質問ごと）
+let REGRET_RESULT = {};      // 後悔の質問紙の回答（実験群のみ）
 
 // ---------- 中止ボタン ----------
 // 同意のあと〜課題の終わりまで、画面右上に表示する。
@@ -383,6 +385,7 @@ function runTask() {
     on_finish: d => {
       clearInterval(writingTimer);
       const answers = W.questions.map((_, i) => String(d.response[`q${i + 1}`] || ''));
+      WRITING_ANSWERS = answers;
       WRITING_RESULT = {
         writing_type: GROUP === 'exp' ? 'recall_regret' : GROUP === 'ctrl' ? 'describe_food' : 'other',
         // スプレッドシートでは1つのセルにまとめて保存（【1】【2】【3】で区切る）
@@ -392,6 +395,44 @@ function runTask() {
       };
     }
   };
+
+  // ---- 後悔の質問紙（実験群のみ・課題②のあと） ----
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+  const regretScale = {
+    type: jsPsychSurveyLikert,
+    preamble: () => `
+      <div class="inst" style="max-width:860px">
+        <h2>${REGRET_SCALE.title}</h2>
+        <p>${fill(REGRET_SCALE.instruction)}</p>
+        <div style="background:#f6f6f6;border:1px solid #ddd;border-radius:8px;padding:12px 16px;margin:12px 0 4px;font-size:15px;line-height:1.8">
+          <p style="margin:0 0 6px;color:#666">あなたが書いた文章</p>
+          ${W.questions.map((q, i) => `
+            <p style="margin:8px 0 2px;color:#555"><b>${i + 1}．</b>${esc(fill(q))}</p>
+            <p style="margin:0 0 6px">${esc(WRITING_ANSWERS[i] || '（未記入）')}</p>`).join('')}
+        </div>
+      </div>`,
+    questions: REGRET_SCALE.items.map(it => ({
+      prompt: `<b>${it.text}</b>`, name: it.id, labels: REGRET_SCALE.labels, required: true
+    })),
+    randomize_question_order: REGRET_SCALE.randomize_order,
+    button_label: '次へ',
+    scale_width: 760,
+    data: { task: 'regret_scale' },
+    on_load: () => window.scrollTo(0, 0),
+    on_finish: d => {
+      const r = {};
+      REGRET_SCALE.items.forEach(it => { r[it.id] = Number(d.response[it.id]) + 1; });   // 0〜6 → 1〜7
+      const mean = ids => Math.round(ids.reduce((a, k) => a + r[k], 0) / ids.length * 100) / 100;
+      const ids = REGRET_SCALE.items.map(it => it.id);
+      r.regret_A_mean = mean(ids.filter(k => k[0] === 'A'));
+      r.regret_C_mean = mean(ids.filter(k => k[0] === 'C'));
+      r.regret_rt_sec = Math.round(d.rt / 1000);
+      REGRET_RESULT = r;
+    }
+  };
+  const regretIntro = space(`<p>2回目の言葉の判断の課題は終わりです。</p>
+    <p>最後に、さきほど思い出した経験について、いくつか質問に答えてください。</p>`);
+  const regretBlock = GROUP === 'exp' ? [regretIntro, regretScale] : [];
 
   // ---- 画面 ----
   const allImages = [...new Set([...practice, ...t1b1, ...t1b2, ...t2b1, ...t2b2].map(t => t.prime_file).concat([expFile(1)]))];
@@ -494,6 +535,7 @@ function runTask() {
     t1Intro, block(t1b1), t1Rest, block(t1b2),
     writingIntro, writing,
     t2Intro, block(t2b1), t2Rest, block(t2b2),
+    ...regretBlock,
     sendingScreen, saveData, fullscreenOff, endScreen
   ]);
 }
@@ -521,7 +563,8 @@ function buildPayload() {
   return {
     participant_id: PARTICIPANT_ID, group: GROUP, exp_food: EXP_FOOD,
     rows: getRows(),
-    writing: { participant_id: PARTICIPANT_ID, group: GROUP, exp_food: EXP_FOOD, food_name: FOOD_NAME, ...WRITING_RESULT }
+    writing: { participant_id: PARTICIPANT_ID, group: GROUP, exp_food: EXP_FOOD, food_name: FOOD_NAME,
+               ...WRITING_RESULT, ...REGRET_RESULT }
   };
 }
 
