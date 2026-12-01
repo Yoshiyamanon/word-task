@@ -522,6 +522,7 @@ function runTask() {
       <div class="inst" style="max-width:860px">
         <h2>${REGRET_SCALE.title}</h2>
         <p>${fill(REGRET_SCALE.instruction)}</p>
+        <p style="font-size:14px;color:#666;margin:4px 0 0">※ 質問は全部で${REGRET_SCALE.items.length}問あります。画面を下にスクロールして、すべての質問に答えてください。</p>
         <div style="background:#f6f6f6;border:1px solid #ddd;border-radius:8px;padding:12px 16px;margin:12px 0 4px;font-size:15px;line-height:1.8">
           <p style="margin:0 0 6px;color:#666">あなたが書いた文章</p>
           ${W.questions.map((q, i) => `
