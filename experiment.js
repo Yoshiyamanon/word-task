@@ -255,6 +255,7 @@ function runIntro() {
 
   // 参加者番号の入力（入力してスペースキー。一覧にない・準備ができていない番号ならもう一度）
   let idError = '';
+  let idKeyHandler = null;
   const idForm = {
     type: jsPsychSurveyHtmlForm,
     preamble: () => `
@@ -275,11 +276,32 @@ function runIntro() {
     on_load: () => {
       const input = document.getElementById('pid-input');
       const form = document.getElementById('jspsych-survey-html-form');
-      input.addEventListener('keydown', e => {
-        if (e.key === ' ' && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+      let sent = false;
+      const submit = () => {
+        if (sent) return;
+        input.value = input.value.replace(/[\s　]/g, '');
+        if (!input.value) return;
+        sent = true;
+        form.requestSubmit();
+      };
+      // 日本語入力（IME）がオンのままでもスペースで進めるように、
+      // ・入力欄にスペース（半角・全角）が入ったら、それを消して次へ
+      // ・入力欄の外でスペースを押しても次へ
+      input.addEventListener('input', () => {
+        if (/[\s　]/.test(input.value)) submit();
       });
+      idKeyHandler = e => {
+        if (e.code === 'Space' || e.key === ' ') {
+          if (e.isComposing || e.keyCode === 229) return;   // 変換中はIMEにまかせる（入力欄の処理で拾う）
+          e.preventDefault();
+          submit();
+        }
+      };
+      document.addEventListener('keydown', idKeyHandler);
+      input.focus();
     },
     on_finish: d => {
+      document.removeEventListener('keydown', idKeyHandler);
       const input = normalizeId(d.response.pid);
       const p = findParticipant(input);
       if (!p) {
