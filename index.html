@@ -22,12 +22,15 @@
 
   <style>
     body { background: #ffffff; }
+    /* 日本語を文節で改行し、行の長さをそろえる（Chrome・Edge） */
+    #jspsych-target, #jspsych-target p, #jspsych-target div { word-break: auto-phrase; }
+    #jspsych-target p, .big-title, .flow-box, .wr-q { text-wrap: balance; }
     .jspsych-display-element { font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; }
     .fixation { font-size: 60px; font-weight: bold; }
     .target   { font-size: 56px; letter-spacing: 0.05em; }
     .feedback { font-size: 40px; }
     .key-reminder { position: fixed; bottom: 40px; left: 0; right: 0; font-size: 18px; color: #666; }
-    .inst { max-width: 760px; text-align: left; line-height: 1.9; font-size: 18px; }
+    .inst { max-width: 760px; text-align: center; line-height: 1.9; font-size: 18px; margin: 0 auto; }
     .inst kbd { border: 1px solid #999; border-radius: 4px; padding: 1px 8px; background: #f4f4f4; }
     .consent { max-width: 760px; text-align: left; line-height: 1.85; font-size: 16px; margin: 24px auto; }
     .consent h2 { text-align: center; font-size: 22px; margin-bottom: 8px; }
@@ -44,7 +47,7 @@
     /* 大きい見出しの画面 */
     .big { max-width: 760px; text-align: center; line-height: 1.9; font-size: 18px; }
     .big-title { font-size: 34px; font-weight: bold; line-height: 1.5; margin: 0 0 24px; }
-    .big-body { text-align: left; display: inline-block; max-width: 680px; }
+    .big-body { text-align: center; display: block; max-width: 700px; margin: 0 auto; }
     .space-hint { margin-top: 28px; font-size: 18px; color: #444; }
     .space-hint kbd, .big kbd { border: 1px solid #999; border-radius: 4px; padding: 1px 8px; background: #f4f4f4; }
 
@@ -64,25 +67,25 @@
     #progress-fill { height: 100%; width: 0; background: #4a6fa5; transition: width 0.3s; }
 
     /* 書く課題（1画面に収める） */
-    .wr { max-width: 640px; text-align: left; font-size: 15px; line-height: 1.6; margin: 0 auto; }
+    .wr { width: min(760px, 92vw); max-width: 760px; text-align: center; font-size: 15px; line-height: 1.6; margin: 0 auto; }
     .wr h2 { font-size: 20px; margin: 4px 0 8px; text-align: center; }
-    .wr-intro { display: flex; gap: 14px; align-items: flex-start; }
-    .wr-intro img { width: 120px; height: 120px; object-fit: contain; flex: none; border: 1px solid #eee; border-radius: 6px; }
+    .wr-intro { display: flex; gap: 14px; align-items: center; justify-content: center; }
+    .wr-intro img { width: 110px; height: 110px; object-fit: contain; flex: none; border: 1px solid #eee; border-radius: 6px; }
     .wr-intro p { margin: 0 0 6px; }
-    .wr-q { margin: 10px 0 3px; }
-    .wr textarea { width: 100%; box-sizing: border-box; font-size: 15px; line-height: 1.5; padding: 6px 8px; resize: vertical; }
+    .wr-q { margin: 8px 0 2px; }
+    .wr textarea { text-align: left; width: 100%; box-sizing: border-box; font-size: 15px; line-height: 1.4; padding: 4px 8px; resize: vertical; }
     .wr-status { font-size: 14px; color: #555; margin: 8px 0 0; }
     #jspsych-survey-html-form-next { display: none; }
   </style>
 </head>
 <body>
   <div id="jspsych-target"></div>
-  <script src="participants.js?v=202612011451"></script>
-  <script src="consent.js?v=202612011451"></script>
-  <script src="writing.js?v=202612011451"></script>
-  <script src="regret_scale.js?v=202612011451"></script>
-  <script src="menus.js?v=202612011451"></script>
-  <script src="stimuli.js?v=202612011451"></script>
-  <script src="experiment.js?v=202612011451"></script>
+  <script src="participants.js?v=202612011634"></script>
+  <script src="consent.js?v=202612011634"></script>
+  <script src="writing.js?v=202612011634"></script>
+  <script src="regret_scale.js?v=202612011634"></script>
+  <script src="menus.js?v=202612011634"></script>
+  <script src="stimuli.js?v=202612011634"></script>
+  <script src="experiment.js?v=202612011634"></script>
 </body>
 </html>

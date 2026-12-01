@@ -525,7 +525,7 @@ function runTask() {
         <div style="background:#f6f6f6;border:1px solid #ddd;border-radius:8px;padding:12px 16px;margin:12px 0 4px;font-size:15px;line-height:1.8">
           <p style="margin:0 0 6px;color:#666">あなたが書いた文章</p>
           ${W.questions.map((q, i) => `
-            <p style="margin:8px 0 2px;color:#555"><b>${i + 1}．</b>${esc(fill(q))}</p>
+            <p style="margin:8px 0 2px;color:#555"><b>${i + 1}．</b>${fill(q).replace(/<br>/g, '')}</p>
             <p style="margin:0 0 6px">${esc(WRITING_ANSWERS[i] || '（未記入）')}</p>`).join('')}
         </div>
       </div>`,
@@ -589,10 +589,10 @@ function runTask() {
     <p style="font-size:15px;color:#666;text-align:center">いまどこまで進んでいるかは、画面の右上に表示されます。<br>
     途中でやめたくなったときは、右上の「実験を中止する」を押してください。</p>`);
   const explain2 = screen('言葉の判断テストのやり方', `
-    <p>画面の中央に「＋」が出たあと、<b>食べ物の写真</b>が表示され、続いて<b>ひらがなの文字列</b>が表示されます。</p>
-    <p>その文字列が<b>日本語の単語かどうか</b>を、できるだけ<b>速く・正確に</b>判断してください。</p>
-    <p>写真には反応する必要はありませんが、画面から目を離さないでください。</p>
-    <p>どのキーで答えるかは、テストを始める前に毎回お知らせします。</p>
+    <p>画面の中央に「＋」が出たあと、<b>食べ物の写真</b>が表示され、<br>続いて<b>ひらがなの文字列</b>が表示されます。</p>
+    <p>その文字列が<b>日本語の単語かどうか</b>を、<br>できるだけ<b>速く・正確に</b>判断してください。</p>
+    <p>写真には反応する必要はありませんが、<br>画面から目を離さないでください。</p>
+    <p>どのキーで答えるかは、<br>テストを始める前に毎回お知らせします。</p>
     <p>左右の人差し指を、それぞれ <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>`);
 
   // ---- 大きい見出しの画面 ----
@@ -601,29 +601,29 @@ function runTask() {
     <p>練習では、答えるたびに正解・不正解が表示されます。</p>
     ${keyBig(0)}`, { step: '練習' });
   const t1Intro = screen('今から1回目の言葉の判断テストを行います', `
-    <p>練習は終わりです。ここからは、正解・不正解は表示されません。</p>
-    <p>前半と後半に分かれていて（各${t1b1.length}回）、間に休憩があります。</p>
+    <p>練習は終わりです。<br>ここからは、正解・不正解は表示されません。</p>
+    <p>前半と後半に分かれていて（各${t1b1.length}回）、<br>間に休憩があります。</p>
     ${keyBig(1)}`, { on_finish: () => setStep('1回目の言葉の判断テスト（前半）') });
   const t1Rest = screen('言葉の判断テストの前半が終わりました。<br>休憩してください', `
-    <p style="text-align:center">準備ができたら、後半を始めます。後半は次のキーで答えてください。</p>
+    <p>準備ができたら、後半を始めます。<br>後半は次のキーで答えてください。</p>
     ${keyBig(2)}`,
     { step: '1回目の言葉の判断テスト（休憩）', on_finish: () => setStep('1回目の言葉の判断テスト（後半）') });
   const writingIntro = screen('次は書く課題です', `
     <p>1回目の言葉の判断テストは終わりです。</p>
-    <p>次の画面の説明を読み、3つの質問に答えて、キーボードで文章を書いてください。</p>
+    <p>次の画面の説明を読み、3つの質問に答えて、<br>キーボードで文章を書いてください。</p>
     <p>${Math.round(WRITING.MIN_SECONDS / 60)}分たつと、次へ進めるようになります。</p>`, { step: '書く課題' });
   const t2Intro = screen('これから2回目の言葉の判断テストを行います', `
     <p>書く課題は終わりです。ありがとうございました。</p>
-    <p>やり方は1回目と同じです。前半と後半に分かれていて（各${t2b1.length}回）、間に休憩があります。</p>
+    <p>やり方は1回目と同じです。<br>前半と後半に分かれていて（各${t2b1.length}回）、間に休憩があります。</p>
     <p>左右の人差し指を <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>
     ${keyBig(1)}`,
     { step: '2回目の言葉の判断テスト', on_finish: () => setStep('2回目の言葉の判断テスト（前半）') });
   const t2Rest = screen('言葉の判断テストの前半が終わりました。<br>休憩してください', `
-    <p style="text-align:center">準備ができたら、後半を始めます。後半は次のキーで答えてください。</p>
+    <p>準備ができたら、後半を始めます。<br>後半は次のキーで答えてください。</p>
     ${keyBig(2)}`,
     { step: '2回目の言葉の判断テスト（休憩）', on_finish: () => setStep('2回目の言葉の判断テスト（後半）') });
   const regretIntro = screen('2回目の言葉の判断テストは終わりです', `
-    <p>最後に、さきほど思い出した経験について、いくつかの質問に答えてください。</p>`, { step: '最後の質問' });
+    <p>最後に、さきほど思い出した経験について、<br>いくつかの質問に答えてください。</p>`, { step: '最後の質問' });
   const regretBlock = isExp ? [regretIntro, regretScale] : [];
 
   // ---- 送信・終了 ----
