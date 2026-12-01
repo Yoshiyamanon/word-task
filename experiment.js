@@ -4,8 +4,8 @@
 // スプレッドシートに保存する。
 //
 // 流れ：説明と同意 → 参加者番号の入力 →
-//       1回目の言葉の判断テスト（練習＋前半・後半）→ 記述課題（群で内容が違う）→
-//       2回目の言葉の判断テスト（前半・後半）→（実験群のみ）後悔の質問紙 → 送信
+//       1回目の単語判断テスト（練習＋前半・後半）→ 記述課題（群で内容が違う）→
+//       2回目の単語判断テスト（前半・後半）→（実験群のみ）後悔の質問紙 → 送信
 // 参加者番号ごとの設定は participants.js、記述課題の文章は writing.js、
 // 後悔の質問紙は regret_scale.js に書く。
 // 画面は基本的にスペースキーで進む（後悔の質問紙の最後だけ「送信」ボタン）。
@@ -103,7 +103,7 @@ const controlFile = key => `img/control/${key}.jpg`;
 const expFile = n => `img/exp/${PHOTO_DIR}/${pad2(n)}.jpg`;
 
 // ---------- 試行リスト ----------
-// taskNo：'1' = 1回目の言葉の判断テスト、'2' = 2回目
+// taskNo：'1' = 1回目の単語判断テスト、'2' = 2回目
 function buildTaskTrials(taskNo, replacements) {
   const buildBlock = blockNo => MENUS[taskNo][String(blockNo)].map(t => {
     const lexicality = t.type === '非単語' ? 'nonword' : 'word';
@@ -588,19 +588,19 @@ function runTask() {
   // ---- テストの説明（流れの図つき。後悔の質問紙のことは書かない） ----
   const flowHTML = `
     <div class="flow">
-      <div class="flow-box"><b>1回目の<br>言葉の判断テスト</b><small>（途中に休憩あり）</small></div>
+      <div class="flow-box"><b>1回目の<br>単語判断テスト</b><small>（途中に休憩あり）</small></div>
       <div class="flow-arrow">→</div>
       <div class="flow-box"><b>記述課題</b><small>（約${Math.round(WRITING.MIN_SECONDS / 60)}分）</small></div>
       <div class="flow-arrow">→</div>
-      <div class="flow-box"><b>2回目の<br>言葉の判断テスト</b><small>（途中に休憩あり）</small></div>
+      <div class="flow-box"><b>2回目の<br>単語判断テスト</b><small>（途中に休憩あり）</small></div>
     </div>`;
   const explain1 = screen('テストの説明', `
     <p style="text-align:center">この実験は、次の順番で進みます。</p>
     ${flowHTML}
-    <p style="text-align:center">1回目と2回目の言葉の判断テストは、それぞれ<b>前半と後半</b>に分かれていて、<br><b>間に休憩</b>があります。</p>
+    <p style="text-align:center">1回目と2回目の単語判断テストは、それぞれ<b>前半と後半</b>に分かれていて、<br><b>間に休憩</b>があります。</p>
     <p style="font-size:15px;color:#666;text-align:center">いまどこまで進んでいるかは、画面の右上に表示されます。<br>
     途中でやめたくなったときは、右上の「実験を中止する」を押してください。</p>`);
-  const explain2 = screen('言葉の判断テストのやり方', `
+  const explain2 = screen('単語判断テストのやり方', `
     <p>画面の中央に「＋」が出たあと、<b>食べ物の写真</b>が表示され、<br>続いて<b>ひらがなの文字列</b>が表示されます。</p>
     <p>その文字列が<b>日本語の単語かどうか</b>を、<br>できるだけ<b>速く・正確に</b>判断してください。</p>
     <p>写真には反応する必要はありませんが、<br>画面から目を離さないでください。</p>
@@ -612,29 +612,29 @@ function runTask() {
     <p>本番の前に、練習を${practice.length}回行います。</p>
     <p>練習では、答えるたびに正解・不正解が表示されます。</p>
     ${keyBig(0)}`, { step: '練習' });
-  const t1Intro = screen('今から1回目の言葉の判断テストを行います', `
+  const t1Intro = screen('今から1回目の単語判断テストを行います', `
     <p>練習は終わりです。<br>ここからは、正解・不正解は表示されません。</p>
     <p>前半と後半に分かれていて（各${t1b1.length}回）、<br>間に休憩があります。</p>
-    ${keyBig(1)}`, { on_finish: () => setStep('1回目の言葉の判断テスト（前半）') });
-  const t1Rest = screen('言葉の判断テストの前半が終わりました。<br>休憩してください', `
+    ${keyBig(1)}`, { on_finish: () => setStep('1回目の単語判断テスト（前半）') });
+  const t1Rest = screen('単語判断テストの前半が終わりました。<br>休憩してください', `
     <p>準備ができたら、後半を始めます。<br>後半は次のキーで答えてください。</p>
     ${keyBig(2)}`,
-    { step: '1回目の言葉の判断テスト（休憩）', on_finish: () => setStep('1回目の言葉の判断テスト（後半）') });
+    { step: '1回目の単語判断テスト（休憩）', on_finish: () => setStep('1回目の単語判断テスト（後半）') });
   const writingIntro = screen('次は記述課題です', `
-    <p>1回目の言葉の判断テストは終わりです。</p>
+    <p>1回目の単語判断テストは終わりです。</p>
     <p>次の画面の説明を読み、3つの質問に答えて、<br>キーボードで文章を書いてください。</p>
     <p>${Math.round(WRITING.MIN_SECONDS / 60)}分たつと、次へ進めるようになります。</p>`, { step: '記述課題' });
-  const t2Intro = screen('これから2回目の言葉の判断テストを行います', `
+  const t2Intro = screen('これから2回目の単語判断テストを行います', `
     <p>記述課題は終わりです。ありがとうございました。</p>
     <p>やり方は1回目と同じです。<br>前半と後半に分かれていて（各${t2b1.length}回）、間に休憩があります。</p>
     <p>左右の人差し指を <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>
     ${keyBig(1)}`,
-    { step: '2回目の言葉の判断テスト', on_finish: () => setStep('2回目の言葉の判断テスト（前半）') });
-  const t2Rest = screen('言葉の判断テストの前半が終わりました。<br>休憩してください', `
+    { step: '2回目の単語判断テスト', on_finish: () => setStep('2回目の単語判断テスト（前半）') });
+  const t2Rest = screen('単語判断テストの前半が終わりました。<br>休憩してください', `
     <p>準備ができたら、後半を始めます。<br>後半は次のキーで答えてください。</p>
     ${keyBig(2)}`,
-    { step: '2回目の言葉の判断テスト（休憩）', on_finish: () => setStep('2回目の言葉の判断テスト（後半）') });
-  const regretIntro = screen('2回目の言葉の判断テストは終わりです', `
+    { step: '2回目の単語判断テスト（休憩）', on_finish: () => setStep('2回目の単語判断テスト（後半）') });
+  const regretIntro = screen('2回目の単語判断テストは終わりです', `
     <p>最後に、さきほど思い出した経験について、<br>いくつかの質問に答えてください。</p>`, { step: '最後の質問' });
   const regretBlock = isExp ? [regretIntro, regretScale] : [];
 
@@ -722,7 +722,7 @@ function buildPayload() {
   };
 }
 
-// 送信に失敗したときのためのCSV保存（言葉の判断テストの全試行と、記述課題・質問紙の2ファイル）
+// 送信に失敗したときのためのCSV保存（単語判断テストの全試行と、記述課題・質問紙の2ファイル）
 window.downloadBackup = function () {
   const rows = getRows();
   const header = Object.keys(rows[0]);
