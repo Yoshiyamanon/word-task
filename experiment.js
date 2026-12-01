@@ -327,57 +327,67 @@ function runTask() {
   }
   const block = trials => ({ timeline: makeTrialTimeline(false), timeline_variables: trials });
 
-  // ---- 記述課題 ----
+  // ---- 想起課題（実験群）／説明課題（統制群） ----
   const W = WRITING[GROUP] || WRITING.other;
-  const promptHTML = W.prompt.replace(/\{food\}/g, FOOD_NAME);
+  const fill = t => String(t).replace(/\{food\}/g, FOOD_NAME);
   let writingTimer = null;
   let writingStart = 0;
+  const countChars = t => String(t || '').replace(/\s/g, '').length;
   const writing = {
     type: jsPsychSurveyHtmlForm,
     preamble: `
-      <div class="inst" style="max-width:820px">
+      <div class="inst writing" style="max-width:820px">
         <h2>${W.title}</h2>
         <div style="text-align:center;margin:8px 0 12px">
-          <img src="${expFile(1)}" style="width:260px;height:260px;object-fit:contain">
+          <img src="${expFile(1)}" style="width:220px;height:220px;object-fit:contain">
         </div>
-        <p>${promptHTML}</p>
-        <p style="font-size:15px;color:#666">${Math.round(WRITING.MIN_SECONDS / 60)}分以上、${WRITING.MIN_CHARS}文字以上書くと「次へ」が押せるようになります。
-        書き終わらなくても、時間がたって文字数を満たせば先へ進めます。</p>
+        ${fill(W.intro)}
       </div>`,
     html: `
-      <textarea name="text" id="writing-text" rows="10"
-        style="width:min(820px,90vw);font-size:16px;line-height:1.7;padding:10px"></textarea>
-      <p id="writing-status" style="font-size:15px;color:#666;margin:6px 0 0"></p>`,
+      <div class="inst writing" style="max-width:820px">
+        ${W.questions.map((q, i) => `
+          <p style="margin:18px 0 6px"><b>${i + 1}．</b>${fill(q)}</p>
+          <textarea name="q${i + 1}" id="writing-q${i + 1}" rows="5"
+            style="width:100%;box-sizing:border-box;font-size:16px;line-height:1.7;padding:10px"></textarea>`).join('')}
+        ${W.closing ? `<p style="margin-top:16px"><b>${fill(W.closing)}</b></p>` : ''}
+        <p style="font-size:15px;color:#666">${Math.round(WRITING.MIN_SECONDS / 60)}分以上たち、3つの質問すべてに書いて合計${WRITING.MIN_CHARS}文字以上になると「次へ」が押せるようになります。</p>
+        <p id="writing-status" style="font-size:15px;color:#666;margin:6px 0 0"></p>
+      </div>`,
     button_label: '次へ',
-    autofocus: 'writing-text',
+    autofocus: 'writing-q1',
     data: { task: 'writing' },
     on_load: () => {
       writingStart = performance.now();
+      window.scrollTo(0, 0);
       const btn = document.getElementById('jspsych-survey-html-form-next');
-      const ta = document.getElementById('writing-text');
+      const boxes = W.questions.map((_, i) => document.getElementById(`writing-q${i + 1}`));
       const status = document.getElementById('writing-status');
       const update = () => {
         const sec = (performance.now() - writingStart) / 1000;
-        const n = ta.value.replace(/\s/g, '').length;
+        const counts = boxes.map(b => countChars(b.value));
+        const total = counts.reduce((a, b) => a + b, 0);
+        const emptyQ = counts.map((n, i) => n < WRITING.MIN_CHARS_EACH ? i + 1 : 0).filter(Boolean);
         const leftSec = Math.max(0, Math.ceil(WRITING.MIN_SECONDS - sec));
-        const ok = leftSec === 0 && n >= WRITING.MIN_CHARS;
+        const ok = leftSec === 0 && total >= WRITING.MIN_CHARS && emptyQ.length === 0;
         btn.disabled = !ok;
-        status.textContent = `${n}文字` +
+        status.textContent = `合計${total}文字` +
           (leftSec > 0 ? `　／　あと${Math.floor(leftSec / 60)}分${String(leftSec % 60).padStart(2, '0')}秒` : '') +
-          (n < WRITING.MIN_CHARS ? `　／　あと${WRITING.MIN_CHARS - n}文字` : '') +
+          (total < WRITING.MIN_CHARS ? `　／　あと${WRITING.MIN_CHARS - total}文字` : '') +
+          (emptyQ.length ? `　／　まだ書いていない質問：${emptyQ.join('・')}` : '') +
           (ok ? '　―　「次へ」を押せます' : '');
       };
       update();
       writingTimer = setInterval(update, 500);
-      ta.addEventListener('input', update);
+      boxes.forEach(b => b.addEventListener('input', update));
     },
     on_finish: d => {
       clearInterval(writingTimer);
-      const text = String(d.response.text || '');
+      const answers = W.questions.map((_, i) => String(d.response[`q${i + 1}`] || ''));
       WRITING_RESULT = {
         writing_type: GROUP === 'exp' ? 'recall_regret' : GROUP === 'ctrl' ? 'describe_food' : 'other',
-        writing_text: text,
-        writing_chars: text.replace(/\s/g, '').length,
+        // スプレッドシートでは1つのセルにまとめて保存（【1】【2】【3】で区切る）
+        writing_text: answers.map((a, i) => `【${i + 1}】${a}`).join('\n'),
+        writing_chars: answers.reduce((n, a) => n + countChars(a), 0),
         writing_seconds: Math.round((performance.now() - writingStart) / 1000)
       };
     }
@@ -429,7 +439,7 @@ function runTask() {
     <p>${keyText}</p><p>2つのパートに分かれています（各${n1}回）。</p>`);
   const t1Rest = space(`<p>前半が終わりました。少し休憩してください。</p><p>${keyText}</p><p>後半を始めます。</p>`);
   const writingIntro = space(`<p>1回目の言葉の判断の課題は終わりです。</p>
-    <p>次は<b>書く課題</b>です。キーボードで文章を書いてもらいます。</p>`);
+    <p>次は<b>書く課題</b>です。画面の説明を読み、3つの質問に答えて、キーボードで文章を書いてください。</p>`);
   const t2Intro = space(`<p>書く課題は終わりです。ありがとうございました。</p>
     <p>これから<b>2回目</b>の言葉の判断の課題です。やり方は1回目と同じです。</p>
     <p>左右の人差し指を <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>
