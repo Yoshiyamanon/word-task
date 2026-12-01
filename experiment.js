@@ -16,7 +16,7 @@
 
 // ---------- 設定 ----------
 const CONFIG = {
-  GAS_URL: 'https://script.google.com/macros/s/AKfycbyenSTeCXbBdXRzFc3JwQ9nW_vt-13nXIkKomZEszVT6zBhU0EOO7VErI7nC_hcV_3sIA/exec',
+  GAS_URL: 'https://script.google.com/macros/s/AKfycbybuoIjZTvLio_KO0jAK8dNuYZV890tM_V6Z1BjKusZK28pBn3D0N0IigivYyikRd3KHQ/exec',
 
   FIXATION_MS: 500,
   PRIME_MS: 400,
