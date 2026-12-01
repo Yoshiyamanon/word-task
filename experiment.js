@@ -583,10 +583,10 @@ function runTask() {
       <div class="flow-box"><b>2回目の<br>言葉の判断テスト</b><small>（途中に休憩あり）</small></div>
     </div>`;
   const explain1 = screen('テストの説明', `
-    <p>この実験は、次の順番で進みます。</p>
+    <p style="text-align:center">この実験は、次の順番で進みます。</p>
     ${flowHTML}
-    <p>1回目と2回目の言葉の判断テストは、それぞれ<b>前半と後半</b>に分かれていて、<b>間に休憩</b>があります。</p>
-    <p style="font-size:15px;color:#666">いまどこまで進んでいるかは、画面の右上に表示されます。
+    <p style="text-align:center">1回目と2回目の言葉の判断テストは、それぞれ<b>前半と後半</b>に分かれていて、<br><b>間に休憩</b>があります。</p>
+    <p style="font-size:15px;color:#666;text-align:center">いまどこまで進んでいるかは、画面の右上に表示されます。<br>
     途中でやめたくなったときは、右上の「実験を中止する」を押してください。</p>`);
   const explain2 = screen('言葉の判断テストのやり方', `
     <p>画面の中央に「＋」が出たあと、<b>食べ物の写真</b>が表示され、続いて<b>ひらがなの文字列</b>が表示されます。</p>
