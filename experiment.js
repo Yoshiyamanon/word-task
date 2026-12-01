@@ -26,6 +26,10 @@ const CONFIG = {
 
   KEY_LEFT: 'f',
   KEY_RIGHT: 'j',
+  // 前半と後半でキーの割り当てを入れかえる（1回目・2回目のテストとも、練習は前半と同じ）
+  //   'fixed'          … 全員：前半 F=単語・J=非単語 → 後半 F=非単語・J=単語
+  //   'counterbalance' … participants.js の cb が '2' の人だけ逆の順番（前半 J=単語 → 後半 F=単語）
+  KEY_ORDER: 'fixed',
   IMAGE_WIDTH: 530
 };
 
@@ -39,9 +43,7 @@ let EXP_FOOD = '';
 let FOOD_NAME = '';
 let PHOTO_DIR = '';      // 実験写真のフォルダ名（ふつうは参加者番号と同じ）
 let REGRET_FOODS = [];
-let WORD_KEY = CONFIG.KEY_LEFT;
-let NONWORD_KEY = CONFIG.KEY_RIGHT;
-let KEY_MAPPING_LABEL = '';
+let FIRST_WORD_ON_LEFT = true;   // 前半：F=単語 なら true（後半はその逆）
 
 function normalizeId(s) {
   // 全角英数字を半角にし、前後の空白を取る
@@ -62,12 +64,16 @@ function applyParticipant(p) {
   FOOD_NAME = p.food_name || p.food || '';
   PHOTO_DIR = p.photos || p.id;
   REGRET_FOODS = Array.isArray(p.regret) ? p.regret : [];
-  // キー割り当て：participants.js の cb（1 = F:単語、2 = J:単語）。なければランダム
-  const cb = String(p.cb || params.get('cb') || '');
-  const wordOnLeft = cb === '1' ? true : cb === '2' ? false : Math.random() < 0.5;
-  WORD_KEY    = wordOnLeft ? CONFIG.KEY_LEFT  : CONFIG.KEY_RIGHT;
-  NONWORD_KEY = wordOnLeft ? CONFIG.KEY_RIGHT : CONFIG.KEY_LEFT;
-  KEY_MAPPING_LABEL = `${WORD_KEY.toUpperCase()}=word/${NONWORD_KEY.toUpperCase()}=nonword`;
+  // キー割り当ての順番（CONFIG.KEY_ORDER を参照）
+  FIRST_WORD_ON_LEFT = CONFIG.KEY_ORDER === 'counterbalance' ? String(p.cb) !== '2' : true;
+}
+
+// ブロックごとのキー（block 0 = 練習・1 = 前半 は同じ、2 = 後半 は入れかえ）
+function keysFor(block) {
+  const wordOnLeft = Number(block) === 2 ? !FIRST_WORD_ON_LEFT : FIRST_WORD_ON_LEFT;
+  const word = wordOnLeft ? CONFIG.KEY_LEFT : CONFIG.KEY_RIGHT;
+  const nonword = wordOnLeft ? CONFIG.KEY_RIGHT : CONFIG.KEY_LEFT;
+  return { word, nonword, label: `${word.toUpperCase()}=word/${nonword.toUpperCase()}=nonword` };
 }
 
 // ---------- 統制写真の差し替え ----------
@@ -114,23 +120,27 @@ function buildTaskTrials(taskNo, replacements) {
       if (replacements[orig]) replaced_from = orig;
       prime_file = controlFile(prime_food);
     }
+    const k = keysFor(blockNo);
     return {
       ldt_task: taskNo, block: blockNo, menu_no: t.no,
       prime_condition, prime_food, prime_photo_no, prime_file, replaced_from,
       target: t.target, target_type: TYPE_LABEL[t.type], lexicality,
-      correct_key: lexicality === 'word' ? WORD_KEY : NONWORD_KEY
+      word_key: k.word, nonword_key: k.nonword, key_mapping: k.label,
+      correct_key: lexicality === 'word' ? k.word : k.nonword
     };
   });
   return [buildBlock(1), buildBlock(2)];
 }
 function buildPractice() {
   const practiceKey = (EXP_FOOD === PRACTICE_FOOD) ? PRACTICE_FOOD_ALT : PRACTICE_FOOD;
+  const k = keysFor(0);
   return PRACTICE.map((p, i) => ({
     ldt_task: '1', block: 0, menu_no: i + 1,
     prime_condition: 'practice', prime_food: practiceKey, prime_photo_no: '',
     prime_file: controlFile(practiceKey), replaced_from: '',
     target: p.target, target_type: 'practice', lexicality: p.lexicality,
-    correct_key: p.lexicality === 'word' ? WORD_KEY : NONWORD_KEY
+    word_key: k.word, nonword_key: k.nonword, key_mapping: k.label,
+    correct_key: p.lexicality === 'word' ? k.word : k.nonword
   }));
 }
 
@@ -338,9 +348,21 @@ function runTask() {
   jsPsych.data.addProperties({ participant_id: PARTICIPANT_ID });
   const v = jsPsych.timelineVariable;
 
-  const reminderHTML =
-    `<div class="key-reminder">${WORD_KEY.toUpperCase()}：単語　／　${NONWORD_KEY.toUpperCase()}：単語ではない</div>`;
-  const keyText = `単語なら <kbd>${WORD_KEY.toUpperCase()}</kbd> キー、単語でなければ <kbd>${NONWORD_KEY.toUpperCase()}</kbd> キー`;
+  // 画面下のキーの表示（左のキーを左側に、右のキーを右側に書く）
+  const reminderFor = (wordKey) => wordKey === CONFIG.KEY_LEFT
+    ? `<div class="key-reminder">${CONFIG.KEY_LEFT.toUpperCase()}：単語　／　${CONFIG.KEY_RIGHT.toUpperCase()}：単語ではない</div>`
+    : `<div class="key-reminder">${CONFIG.KEY_LEFT.toUpperCase()}：単語ではない　／　${CONFIG.KEY_RIGHT.toUpperCase()}：単語</div>`;
+  const keyText = block => {
+    const k = keysFor(block);
+    return `単語なら <kbd>${k.word.toUpperCase()}</kbd> キー、単語でなければ <kbd>${k.nonword.toUpperCase()}</kbd> キー`;
+  };
+  // 後半でキーが入れかわることを大きく知らせる
+  const switchNotice = `
+    <div style="border:3px solid #dc2626;border-radius:10px;padding:12px 16px;margin:14px 0;text-align:center;background:#fef2f2">
+      <p style="font-size:24px;font-weight:bold;color:#b91c1c;margin:0 0 6px">後半は、キーの割り当てが入れかわります</p>
+      <p style="font-size:20px;margin:0">前半：${keyText(1)}</p>
+      <p style="font-size:22px;margin:4px 0 0"><b>後半：${keyText(2)}</b></p>
+    </div>`;
 
   // スペースキーで進む画面（title を大きく表示）
   const screen = (title, body = '', opts = {}) => ({
@@ -373,7 +395,8 @@ function runTask() {
       },
       {
         type: jsPsychHtmlKeyboardResponse,
-        stimulus: () => `<div class="target">${jsPsych.timelineVariable('target')}</div>` + reminderHTML,
+        stimulus: () => `<div class="target">${jsPsych.timelineVariable('target')}</div>` +
+          reminderFor(jsPsych.timelineVariable('word_key')),
         choices: [CONFIG.KEY_LEFT, CONFIG.KEY_RIGHT],
         trial_duration: CONFIG.RESPONSE_MS,
         response_ends_trial: true,
@@ -384,7 +407,7 @@ function runTask() {
           prime_photo_no: v('prime_photo_no'), prime_file: v('prime_file'),
           replaced_from: v('replaced_from'),
           target: v('target'), target_type: v('target_type'),
-          lexicality: v('lexicality'), correct_key: v('correct_key')
+          lexicality: v('lexicality'), correct_key: v('correct_key'), key_mapping: v('key_mapping')
         },
         on_finish: d => {
           d.timeout = d.response === null || d.response === undefined;
@@ -566,22 +589,23 @@ function runTask() {
   const explain2 = screen('言葉の判断テストのやり方', `
     <p>画面の中央に「＋」が出たあと、<b>食べ物の写真</b>が表示され、続いて<b>ひらがなの文字列</b>が表示されます。</p>
     <p>その文字列が<b>日本語の単語かどうか</b>を、できるだけ<b>速く・正確に</b>判断してください。</p>
-    <p style="font-size:20px;text-align:center;margin:18px 0">${keyText}</p>
+    <p style="font-size:20px;text-align:center;margin:18px 0">${keyText(1)}</p>
     <p>写真には反応する必要はありませんが、画面から目を離さないでください。</p>
+    <p><b>前半と後半で、キーの割り当てが入れかわります。</b>後半が始まる前にもう一度お知らせします。</p>
     <p>左右の人差し指を、それぞれ <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>`);
 
   // ---- 大きい見出しの画面 ----
   const practiceIntro = screen('今から練習を行います', `
     <p>本番の前に、練習を${practice.length}回行います。</p>
     <p>練習では、答えるたびに正解・不正解が表示されます。</p>
-    <p style="text-align:center">${keyText}</p>`, { step: '練習' });
+    <p style="text-align:center">${keyText(0)}</p>`, { step: '練習' });
   const t1Intro = screen('今から1回目の言葉の判断テストを行います', `
     <p>練習は終わりです。ここからは、正解・不正解は表示されません。</p>
     <p>前半と後半に分かれていて（各${t1b1.length}回）、間に休憩があります。</p>
-    <p style="text-align:center">${keyText}</p>`, { on_finish: () => setStep('1回目の言葉の判断テスト（前半）') });
+    <p style="text-align:center;font-size:20px">前半：${keyText(1)}</p>`, { on_finish: () => setStep('1回目の言葉の判断テスト（前半）') });
   const t1Rest = screen('言葉の判断テストの前半が終わりました。<br>休憩してください', `
-    <p>準備ができたら、後半を始めます。</p>
-    <p style="text-align:center">${keyText}</p>`,
+    ${switchNotice}
+    <p style="text-align:center">準備ができたら、後半を始めます。</p>`,
     { step: '1回目の言葉の判断テスト（休憩）', on_finish: () => setStep('1回目の言葉の判断テスト（後半）') });
   const writingIntro = screen('次は書く課題です', `
     <p>1回目の言葉の判断テストは終わりです。</p>
@@ -591,11 +615,12 @@ function runTask() {
     <p>書く課題は終わりです。ありがとうございました。</p>
     <p>やり方は1回目と同じです。前半と後半に分かれていて（各${t2b1.length}回）、間に休憩があります。</p>
     <p>左右の人差し指を <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>
-    <p style="text-align:center">${keyText}</p>`,
+    <p style="text-align:center;font-size:20px">前半：${keyText(1)}</p>
+    <p style="text-align:center">1回目と同じように、後半でキーの割り当てが入れかわります。</p>`,
     { step: '2回目の言葉の判断テスト', on_finish: () => setStep('2回目の言葉の判断テスト（前半）') });
   const t2Rest = screen('言葉の判断テストの前半が終わりました。<br>休憩してください', `
-    <p>準備ができたら、後半を始めます。</p>
-    <p style="text-align:center">${keyText}</p>`,
+    ${switchNotice}
+    <p style="text-align:center">準備ができたら、後半を始めます。</p>`,
     { step: '2回目の言葉の判断テスト（休憩）', on_finish: () => setStep('2回目の言葉の判断テスト（後半）') });
   const regretIntro = screen('2回目の言葉の判断テストは終わりです', `
     <p>最後に、さきほど思い出した経験について、いくつかの質問に答えてください。</p>`, { step: '最後の質問' });
@@ -662,7 +687,7 @@ function runTask() {
 function getRows() {
   return jsPsych.data.get().filter({ task: 'target' }).values().map((t, i) => ({
     participant_id: PARTICIPANT_ID, group: GROUP, task: t.ldt_task,
-    start_time: START_TIME, key_mapping: KEY_MAPPING_LABEL,
+    start_time: START_TIME, key_mapping: t.key_mapping,
     exp_food: EXP_FOOD, regret_foods: REGRET_FOODS.join(','),
     block: t.block, menu_no: t.menu_no, trial_no: i + 1,
     prime_condition: t.prime_condition, prime_food: t.prime_food,
