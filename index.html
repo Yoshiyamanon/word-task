@@ -39,6 +39,39 @@
     #jspsych-target { height: 100vh; }
     .jspsych-survey-likert-statement { font-size: 17px; margin-top: 22px; }
     .jspsych-survey-likert-opts label { font-size: 13px; line-height: 1.3; }
+
+    /* 大きい見出しの画面 */
+    .big { max-width: 760px; text-align: center; line-height: 1.9; font-size: 18px; }
+    .big-title { font-size: 34px; font-weight: bold; line-height: 1.5; margin: 0 0 24px; }
+    .big-body { text-align: left; display: inline-block; max-width: 680px; }
+    .space-hint { margin-top: 28px; font-size: 18px; color: #444; }
+    .space-hint kbd, .big kbd { border: 1px solid #999; border-radius: 4px; padding: 1px 8px; background: #f4f4f4; }
+
+    /* テストの流れの図 */
+    .flow { display: flex; align-items: stretch; justify-content: center; gap: 10px; margin: 18px 0 8px; flex-wrap: nowrap; }
+    .flow-box { border: 2px solid #4a6fa5; border-radius: 10px; padding: 12px 14px; background: #eef3fb;
+                min-width: 150px; text-align: center; font-size: 17px; line-height: 1.5; display: flex;
+                flex-direction: column; justify-content: center; }
+    .flow-box small { font-size: 14px; color: #555; }
+    .flow-arrow { display: flex; align-items: center; font-size: 28px; color: #4a6fa5; }
+
+    /* 進み具合（右上） */
+    #progress-box { position: fixed; top: 52px; right: 12px; z-index: 999; display: none; width: 220px;
+                    background: #fff; border: 1px solid #ccc; border-radius: 8px; padding: 6px 10px;
+                    font-size: 13px; line-height: 1.5; color: #333; text-align: left; }
+    #progress-bar { height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+    #progress-fill { height: 100%; width: 0; background: #4a6fa5; transition: width 0.3s; }
+
+    /* 書く課題（1画面に収める） */
+    .wr { max-width: 640px; text-align: left; font-size: 15px; line-height: 1.6; margin: 0 auto; }
+    .wr h2 { font-size: 20px; margin: 4px 0 8px; text-align: center; }
+    .wr-intro { display: flex; gap: 14px; align-items: flex-start; }
+    .wr-intro img { width: 120px; height: 120px; object-fit: contain; flex: none; border: 1px solid #eee; border-radius: 6px; }
+    .wr-intro p { margin: 0 0 6px; }
+    .wr-q { margin: 10px 0 3px; }
+    .wr textarea { width: 100%; box-sizing: border-box; font-size: 15px; line-height: 1.5; padding: 6px 8px; resize: vertical; }
+    .wr-status { font-size: 14px; color: #555; margin: 8px 0 0; }
+    #jspsych-survey-html-form-next { display: none; }
   </style>
 </head>
 <body>

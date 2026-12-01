@@ -4,8 +4,11 @@
 // スプレッドシートに保存する。
 //
 // 流れ：説明と同意 → 参加者番号の入力 →
-//       課題①（練習＋2ブロック）→ 記述課題（群で内容が違う）→ 課題②（2ブロック）→ 送信
-// 参加者番号ごとの設定は participants.js、記述課題の文章は writing.js に書く。
+//       1回目の言葉の判断テスト（練習＋前半・後半）→ 書く課題（群で内容が違う）→
+//       2回目の言葉の判断テスト（前半・後半）→（実験群のみ）後悔の質問紙 → 送信
+// 参加者番号ごとの設定は participants.js、書く課題の文章は writing.js、
+// 後悔の質問紙は regret_scale.js に書く。
+// 画面は基本的にスペースキーで進む（後悔の質問紙の最後だけ「送信」ボタン）。
 //
 // 配布するURL（全員共通）：https://yoshiyamanon.github.io/word-task/
 //   任意：?id=A001 を付けると番号が入力済みになる
@@ -94,7 +97,7 @@ const controlFile = key => `img/control/${key}.jpg`;
 const expFile = n => `img/exp/${PHOTO_DIR}/${pad2(n)}.jpg`;
 
 // ---------- 試行リスト ----------
-// taskNo：'1' = 課題①（1回目）、'2' = 課題②（2回目）
+// taskNo：'1' = 1回目の言葉の判断テスト、'2' = 2回目
 function buildTaskTrials(taskNo, replacements) {
   const buildBlock = blockNo => MENUS[taskNo][String(blockNo)].map(t => {
     const lexicality = t.type === '非単語' ? 'nonword' : 'word';
@@ -132,18 +135,19 @@ function buildPractice() {
 }
 
 // ---------- 共通の状態 ----------
-let jsPsych = null;     // 前半（同意・番号入力）と後半（課題）で作り直す
+let jsPsych = null;     // 前半（同意・番号入力）と後半（テスト）で作り直す
 let ENV = {};
 let sendStatus = '';
 let aborted = false;
 let readyForTask = false;
 let WRITING_RESULT = {};
-let WRITING_ANSWERS = [];   // 想起課題の回答（質問ごと）
-let REGRET_RESULT = {};      // 後悔の質問紙の回答（実験群のみ）
+let WRITING_ANSWERS = [];   // 書く課題の回答（質問ごと）
+let REGRET_RESULT = {};     // 後悔の質問紙の回答（実験群のみ）
 
-// ---------- 中止ボタン ----------
-// 同意のあと〜課題の終わりまで、画面右上に表示する。
-// 中止した場合はデータを送信せずに終了する（途中までの回答は保存しない）。
+const SPACE_HINT = '<p class="space-hint"><kbd>スペース</kbd> キーを押すと次へ進みます</p>';
+
+// ---------- 中止ボタン（右上） ----------
+// 同意のあと〜最後まで表示する。中止した場合はデータを送信せずに終了する。
 const abortBtn = document.createElement('button');
 abortBtn.textContent = '実験を中止する';
 abortBtn.type = 'button';
@@ -158,6 +162,7 @@ abortBtn.addEventListener('click', () => {
   if (!ok) { abortBtn.blur(); return; }
   aborted = true;
   showAbort(false);
+  showProgress(false);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   jsPsych.endExperiment(
     '<div class="inst"><h2>実験を中止しました</h2>' +
@@ -165,6 +170,27 @@ abortBtn.addEventListener('click', () => {
     '<p>このページを閉じてください。</p></div>'
   );
 });
+// スペースキーでボタンが押されてしまわないように、クリック後はフォーカスを外す
+abortBtn.addEventListener('keydown', e => { if (e.key === ' ') e.preventDefault(); });
+
+// ---------- 進み具合（右上） ----------
+const progressBox = document.createElement('div');
+progressBox.id = 'progress-box';
+progressBox.innerHTML = '<div><b>いまの位置：</b><span id="progress-label"></span></div>' +
+  '<div style="display:flex;justify-content:space-between;color:#666"><span>全体の進み具合</span><span id="progress-pct">0%</span></div>' +
+  '<div id="progress-bar"><div id="progress-fill"></div></div>';
+document.body.appendChild(progressBox);
+const showProgress = on => { progressBox.style.display = on ? 'block' : 'none'; };
+const PROGRESS = { done: 0, total: 1 };
+function setStep(label) {
+  document.getElementById('progress-label').textContent = label;
+}
+function addProgress(n) {
+  PROGRESS.done = Math.min(PROGRESS.total, PROGRESS.done + n);
+  const pct = Math.round(PROGRESS.done / PROGRESS.total * 100);
+  document.getElementById('progress-pct').textContent = pct + '%';
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
 
 // =============================================================
 // 前半：環境チェック → 説明と同意 → 参加者番号の入力
@@ -191,45 +217,68 @@ function runIntro() {
     }
   };
 
+  // 説明と同意：チェックを入れてスペースキーで参加。「参加しない」はボタン
+  let consentKeyHandler = null;
   const consent = {
     type: jsPsychHtmlButtonResponse,
-    stimulus: CONSENT_HTML,
+    stimulus: CONSENT_HTML +
+      '<p class="space-hint" id="consent-hint" style="color:#999">チェックを入れると、<kbd>スペース</kbd> キーで参加できます</p>',
     choices: ['同意して参加する', '参加しない'],
     data: { task: 'consent' },
     on_load: () => {
-      // チェックを入れるまで「同意して参加する」を押せないようにする
       const box = document.getElementById('consent-checkbox');
-      const agree = document.querySelector('#jspsych-html-button-response-button-0 button');
-      if (box && agree) {
-        agree.disabled = true;
-        box.addEventListener('change', () => { agree.disabled = !box.checked; });
+      const agreeWrap = document.getElementById('jspsych-html-button-response-button-0');
+      const agree = agreeWrap && agreeWrap.querySelector('button');
+      const hint = document.getElementById('consent-hint');
+      if (agreeWrap) agreeWrap.style.display = 'none';   // 参加はスペースキーで
+      if (box && hint) {
+        box.addEventListener('change', () => {
+          hint.style.color = box.checked ? '#111' : '#999';
+          hint.innerHTML = box.checked
+            ? '<b><kbd>スペース</kbd> キーを押すと参加します</b>'
+            : 'チェックを入れると、<kbd>スペース</kbd> キーで参加できます';
+          box.blur();
+        });
       }
+      consentKeyHandler = e => {
+        if (e.key === ' ' && box && box.checked && agree) { e.preventDefault(); agree.click(); }
+      };
+      document.addEventListener('keydown', consentKeyHandler);
       window.scrollTo(0, 0);
     },
     on_finish: d => {
+      document.removeEventListener('keydown', consentKeyHandler);
       if (d.response !== 0) jsPsych.endExperiment('<p>ご協力ありがとうございました。このページを閉じてください。</p>');
       else showAbort(true);
     }
   };
 
-  // 参加者番号の入力（一覧にない番号・準備ができていない番号ならもう一度）
+  // 参加者番号の入力（入力してスペースキー。一覧にない・準備ができていない番号ならもう一度）
   let idError = '';
   const idForm = {
     type: jsPsychSurveyHtmlForm,
     preamble: () => `
-      <div class="inst" style="text-align:center">
-        <h2>参加者番号の入力</h2>
-        <p>実験者から伝えられた<b>参加者番号</b>を入力して、「次へ」を押してください。</p>
+      <div class="big">
+        <p class="big-title">参加者番号の入力</p>
+        <p>実験者から伝えられた<b>参加者番号</b>を入力してください。</p>
         ${idError ? `<p style="color:#dc2626">${idError}</p>` : ''}
       </div>`,
     html: `<p style="text-align:center">
         <input name="pid" id="pid-input" type="text" autocomplete="off" required
           style="font-size:22px;padding:8px 12px;width:220px;text-align:center"
           value="${normalizeId(params.get('id')).replace(/"/g, '')}">
-      </p>`,
+      </p>
+      <p class="space-hint" style="text-align:center">入力したら <kbd>スペース</kbd> キーを押してください</p>`,
     button_label: '次へ',
     autofocus: 'pid-input',
     data: { task: 'id_entry' },
+    on_load: () => {
+      const input = document.getElementById('pid-input');
+      const form = document.getElementById('jspsych-survey-html-form');
+      input.addEventListener('keydown', e => {
+        if (e.key === ' ' && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+      });
+    },
     on_finish: d => {
       const input = normalizeId(d.response.pid);
       const p = findParticipant(input);
@@ -248,13 +297,19 @@ function runIntro() {
 }
 
 // =============================================================
-// 後半：課題① → 記述課題 → 課題② → 送信
+// 後半：1回目のテスト → 書く課題 → 2回目のテスト →（実験群）後悔の質問紙 → 送信
 // =============================================================
 function runTask() {
   const replacements = buildReplacements();
   const practice = buildPractice();
   const [t1b1, t1b2] = buildTaskTrials('1', replacements);
   const [t2b1, t2b2] = buildTaskTrials('2', replacements);
+  const isExp = GROUP === 'exp';
+
+  // 進み具合の重み（1試行 = 1。書く課題 = 40、後悔の質問紙 = 10）
+  const W_WRITING = 40, W_REGRET = 10;
+  PROGRESS.done = 0;
+  PROGRESS.total = practice.length + t1b1.length + t1b2.length + W_WRITING + t2b1.length + t2b2.length + (isExp ? W_REGRET : 0);
 
   document.getElementById('jspsych-target').innerHTML = '';   // 前半の画面を消してから作り直す
   jsPsych = initJsPsych({ display_element: 'jspsych-target' });
@@ -263,11 +318,20 @@ function runTask() {
 
   const reminderHTML =
     `<div class="key-reminder">${WORD_KEY.toUpperCase()}：単語　／　${NONWORD_KEY.toUpperCase()}：単語ではない</div>`;
-  const keyText = `単語なら <kbd>${WORD_KEY.toUpperCase()}</kbd>、単語でなければ <kbd>${NONWORD_KEY.toUpperCase()}</kbd> です。`;
-  const space = text => ({
+  const keyText = `単語なら <kbd>${WORD_KEY.toUpperCase()}</kbd> キー、単語でなければ <kbd>${NONWORD_KEY.toUpperCase()}</kbd> キー`;
+
+  // スペースキーで進む画面（title を大きく表示）
+  const screen = (title, body = '', opts = {}) => ({
     type: jsPsychHtmlKeyboardResponse,
-    stimulus: `<div class="inst">${text}<p>準備ができたら<b>スペースキー</b>を押してください。</p></div>`,
-    choices: [' '], data: { task: 'screen' }
+    stimulus: `<div class="big">
+        ${title ? `<p class="big-title">${title}</p>` : ''}
+        ${body ? `<div class="big-body">${body}</div>` : ''}
+        ${SPACE_HINT}
+      </div>`,
+    choices: [' '],
+    data: { task: 'screen' },
+    on_start: opts.step ? () => setStep(opts.step) : undefined,
+    on_finish: opts.on_finish
   });
 
   function makeTrialTimeline(withFeedback) {
@@ -303,6 +367,7 @@ function runTask() {
         on_finish: d => {
           d.timeout = d.response === null || d.response === undefined;
           d.correct = d.timeout ? false : jsPsych.pluginAPI.compareKeys(d.response, d.correct_key);
+          addProgress(1);
         }
       }
     ];
@@ -327,63 +392,68 @@ function runTask() {
     });
     return tl;
   }
-  const block = trials => ({ timeline: makeTrialTimeline(false), timeline_variables: trials });
+  const block = (trials, feedback = false) => ({ timeline: makeTrialTimeline(feedback), timeline_variables: trials });
 
-  // ---- 想起課題（実験群）／説明課題（統制群） ----
+  // ---- 書く課題（実験群：思い出して書く／統制群：説明を書く） ----
   const W = WRITING[GROUP] || WRITING.other;
   const fill = t => String(t).replace(/\{food\}/g, FOOD_NAME);
+  const countChars = t => String(t || '').replace(/\s/g, '').length;
   let writingTimer = null;
   let writingStart = 0;
-  const countChars = t => String(t || '').replace(/\s/g, '').length;
+  let writingKeyHandler = null;
   const writing = {
     type: jsPsychSurveyHtmlForm,
     preamble: `
-      <div class="inst writing" style="max-width:820px">
+      <div class="wr">
         <h2>${W.title}</h2>
-        <div style="text-align:center;margin:8px 0 12px">
-          <img src="${expFile(1)}" style="width:220px;height:220px;object-fit:contain">
+        <div class="wr-intro">
+          <img src="${expFile(1)}" alt="">
+          <div>${fill(W.intro)}</div>
         </div>
-        ${fill(W.intro)}
       </div>`,
     html: `
-      <div class="inst writing" style="max-width:820px">
+      <div class="wr">
         ${W.questions.map((q, i) => `
-          <p style="margin:18px 0 6px"><b>${i + 1}．</b>${fill(q)}</p>
-          <textarea name="q${i + 1}" id="writing-q${i + 1}" rows="5"
-            style="width:100%;box-sizing:border-box;font-size:16px;line-height:1.7;padding:10px"></textarea>`).join('')}
-        ${W.closing ? `<p style="margin-top:16px"><b>${fill(W.closing)}</b></p>` : ''}
-        <p style="font-size:15px;color:#666">${Math.round(WRITING.MIN_SECONDS / 60)}分以上たち、3つの質問すべてに書いて合計${WRITING.MIN_CHARS}文字以上になると「次へ」が押せるようになります。</p>
-        <p id="writing-status" style="font-size:15px;color:#666;margin:6px 0 0"></p>
+          <p class="wr-q"><b>${i + 1}．</b>${fill(q)}</p>
+          <textarea name="q${i + 1}" id="writing-q${i + 1}" rows="3"></textarea>`).join('')}
+        ${W.closing ? `<p style="margin:10px 0 0"><b>${fill(W.closing)}</b></p>` : ''}
+        <p class="wr-status" id="writing-status"></p>
       </div>`,
     button_label: '次へ',
     autofocus: 'writing-q1',
     data: { task: 'writing' },
+    on_start: () => setStep('書く課題'),
     on_load: () => {
       writingStart = performance.now();
       window.scrollTo(0, 0);
-      const btn = document.getElementById('jspsych-survey-html-form-next');
+      const form = document.getElementById('jspsych-survey-html-form');
       const boxes = W.questions.map((_, i) => document.getElementById(`writing-q${i + 1}`));
       const status = document.getElementById('writing-status');
+      let ready = false;
       const update = () => {
         const sec = (performance.now() - writingStart) / 1000;
-        const counts = boxes.map(b => countChars(b.value));
-        const total = counts.reduce((a, b) => a + b, 0);
-        const emptyQ = counts.map((n, i) => n < WRITING.MIN_CHARS_EACH ? i + 1 : 0).filter(Boolean);
+        const total = boxes.reduce((n, b) => n + countChars(b.value), 0);
         const leftSec = Math.max(0, Math.ceil(WRITING.MIN_SECONDS - sec));
-        const ok = leftSec === 0 && total >= WRITING.MIN_CHARS && emptyQ.length === 0;
-        btn.disabled = !ok;
-        status.textContent = `合計${total}文字` +
-          (leftSec > 0 ? `　／　あと${Math.floor(leftSec / 60)}分${String(leftSec % 60).padStart(2, '0')}秒` : '') +
-          (total < WRITING.MIN_CHARS ? `　／　あと${WRITING.MIN_CHARS - total}文字` : '') +
-          (emptyQ.length ? `　／　まだ書いていない質問：${emptyQ.join('・')}` : '') +
-          (ok ? '　―　「次へ」を押せます' : '');
+        ready = leftSec === 0;
+        status.innerHTML = ready
+          ? `合計${total}文字　―　<b>書き終わったら、文章の欄の外（この文字のあたり）をクリックしてから <kbd>スペース</kbd> キーを押すと次へ進みます</b>`
+          : `合計${total}文字　／　あと${Math.floor(leftSec / 60)}分${String(leftSec % 60).padStart(2, '0')}秒は書き続けてください`;
       };
       update();
       writingTimer = setInterval(update, 500);
       boxes.forEach(b => b.addEventListener('input', update));
+      // 文章の欄の中ではスペースは普通の入力（変換）に使い、欄の外でのスペースだけで次へ進む
+      writingKeyHandler = e => {
+        if (e.key !== ' ' || e.isComposing) return;
+        if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') return;
+        e.preventDefault();
+        if (ready) form.requestSubmit();
+      };
+      document.addEventListener('keydown', writingKeyHandler);
     },
     on_finish: d => {
       clearInterval(writingTimer);
+      document.removeEventListener('keydown', writingKeyHandler);
       const answers = W.questions.map((_, i) => String(d.response[`q${i + 1}`] || ''));
       WRITING_ANSWERS = answers;
       WRITING_RESULT = {
@@ -393,10 +463,11 @@ function runTask() {
         writing_chars: answers.reduce((n, a) => n + countChars(a), 0),
         writing_seconds: Math.round((performance.now() - writingStart) / 1000)
       };
+      addProgress(W_WRITING);
     }
   };
 
-  // ---- 後悔の質問紙（実験群のみ・課題②のあと） ----
+  // ---- 後悔の質問紙（実験群のみ・2回目のテストのあと） ----
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
   const regretScale = {
     type: jsPsychSurveyLikert,
@@ -415,9 +486,10 @@ function runTask() {
       prompt: `<b>${it.text}</b>`, name: it.id, labels: REGRET_SCALE.labels, required: true
     })),
     randomize_question_order: REGRET_SCALE.randomize_order,
-    button_label: '次へ',
+    button_label: '送信',
     scale_width: 760,
     data: { task: 'regret_scale' },
+    on_start: () => setStep('最後の質問'),
     on_load: () => window.scrollTo(0, 0),
     on_finish: d => {
       const r = {};
@@ -428,13 +500,11 @@ function runTask() {
       r.regret_C_mean = mean(ids.filter(k => k[0] === 'C'));
       r.regret_rt_sec = Math.round(d.rt / 1000);
       REGRET_RESULT = r;
+      addProgress(W_REGRET);
     }
   };
-  const regretIntro = space(`<p>2回目の言葉の判断の課題は終わりです。</p>
-    <p>最後に、さきほど思い出した経験について、いくつか質問に答えてください。</p>`);
-  const regretBlock = GROUP === 'exp' ? [regretIntro, regretScale] : [];
 
-  // ---- 画面 ----
+  // ---- 読み込み・全画面 ----
   const allImages = [...new Set([...practice, ...t1b1, ...t1b2, ...t2b1, ...t2b2].map(t => t.prime_file).concat([expFile(1)]))];
   const preload = {
     type: jsPsychPreload,
@@ -445,53 +515,76 @@ function runTask() {
     show_detailed_errors: true
   };
 
-  const fullscreenOn = {
-    type: jsPsychFullscreen, fullscreen_mode: true,
-    message: `<p>参加者番号：<b>${PARTICIPANT_ID}</b></p><p>課題は全画面で行います。下のボタンを押してください。</p>`,
-    button_label: '全画面にする'
-  };
+  // スペースキーで全画面にする（キーを押した直後なら全画面にできる）
+  const fullscreenOn = screen('これから実験を始めます',
+    `<p>参加者番号：<b>${PARTICIPANT_ID}</b></p>
+     <p>実験は全画面で行います。<kbd>スペース</kbd> キーを押すと全画面になります。</p>`,
+    { on_finish: () => {
+        const el = document.documentElement;
+        if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
+        setStep('テストの説明');
+        showProgress(true);
+      } });
 
-  const instructions = {
-    type: jsPsychInstructions,
-    pages: [
-      `<div class="inst">
-        <h2>課題の説明</h2>
-        <p>この実験は、<b>「言葉の判断の課題」→「書く課題」→「もう一度、言葉の判断の課題」</b>の順に進みます。</p>
-        <p>言葉の判断の課題では、画面中央に「＋」が出た後、食べ物の写真が表示され、続いて<b>ひらがなの文字列</b>が表示されます。</p>
-        <p>その文字列が<b>日本語の単語かどうか</b>を、できるだけ<b>速く・正確に</b>判断してください。</p>
-        <p>単語であれば <kbd>${WORD_KEY.toUpperCase()}</kbd> キー、<br>
-           単語でなければ <kbd>${NONWORD_KEY.toUpperCase()}</kbd> キーを押してください。</p>
-        <p>写真には反応する必要はありませんが、画面から目を離さないでください。</p>
-        <p style="font-size:15px;color:#666">途中でやめたくなったときは、画面右上の「実験を中止する」を押してください。</p>
-      </div>`,
-      `<div class="inst">
-        <p>左右の人差し指をそれぞれ <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と
-        <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>
-        <p>まず練習を${practice.length}回行います。練習では正解・不正解が表示されます。</p>
-      </div>`
-    ],
-    show_clickable_nav: true,
-    button_label_previous: '戻る', button_label_next: '次へ',
-    data: { task: 'instructions' }
-  };
+  // ---- テストの説明（流れの図つき。後悔の質問紙のことは書かない） ----
+  const flowHTML = `
+    <div class="flow">
+      <div class="flow-box"><b>1回目の<br>言葉の判断テスト</b><small>（途中に休憩あり）</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box"><b>書く課題</b><small>（約${Math.round(WRITING.MIN_SECONDS / 60)}分）</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box"><b>2回目の<br>言葉の判断テスト</b><small>（途中に休憩あり）</small></div>
+    </div>`;
+  const explain1 = screen('テストの説明', `
+    <p>この実験は、次の順番で進みます。</p>
+    ${flowHTML}
+    <p>1回目と2回目の言葉の判断テストは、それぞれ<b>前半と後半</b>に分かれていて、<b>間に休憩</b>があります。</p>
+    <p style="font-size:15px;color:#666">いまどこまで進んでいるかは、画面の右上に表示されます。
+    途中でやめたくなったときは、右上の「実験を中止する」を押してください。</p>`);
+  const explain2 = screen('言葉の判断テストのやり方', `
+    <p>画面の中央に「＋」が出たあと、<b>食べ物の写真</b>が表示され、続いて<b>ひらがなの文字列</b>が表示されます。</p>
+    <p>その文字列が<b>日本語の単語かどうか</b>を、できるだけ<b>速く・正確に</b>判断してください。</p>
+    <p style="font-size:20px;text-align:center;margin:18px 0">${keyText}</p>
+    <p>写真には反応する必要はありませんが、画面から目を離さないでください。</p>
+    <p>左右の人差し指を、それぞれ <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>`);
 
-  const n1 = t1b1.length, n2 = t2b1.length;
-  const t1Intro = space(`<p>練習は終わりです。これから<b>1回目</b>の本番です。本番では正解・不正解は表示されません。</p>
-    <p>${keyText}</p><p>2つのパートに分かれています（各${n1}回）。</p>`);
-  const t1Rest = space(`<p>前半が終わりました。少し休憩してください。</p><p>${keyText}</p><p>後半を始めます。</p>`);
-  const writingIntro = space(`<p>1回目の言葉の判断の課題は終わりです。</p>
-    <p>次は<b>書く課題</b>です。画面の説明を読み、3つの質問に答えて、キーボードで文章を書いてください。</p>`);
-  const t2Intro = space(`<p>書く課題は終わりです。ありがとうございました。</p>
-    <p>これから<b>2回目</b>の言葉の判断の課題です。やり方は1回目と同じです。</p>
+  // ---- 大きい見出しの画面 ----
+  const practiceIntro = screen('今から練習を行います', `
+    <p>本番の前に、練習を${practice.length}回行います。</p>
+    <p>練習では、答えるたびに正解・不正解が表示されます。</p>
+    <p style="text-align:center">${keyText}</p>`, { step: '練習' });
+  const t1Intro = screen('今から1回目の言葉の判断テストを行います', `
+    <p>練習は終わりです。ここからは、正解・不正解は表示されません。</p>
+    <p>前半と後半に分かれていて（各${t1b1.length}回）、間に休憩があります。</p>
+    <p style="text-align:center">${keyText}</p>`, { on_finish: () => setStep('1回目の言葉の判断テスト（前半）') });
+  const t1Rest = screen('言葉の判断テストの前半が終わりました。<br>休憩してください', `
+    <p>準備ができたら、後半を始めます。</p>
+    <p style="text-align:center">${keyText}</p>`,
+    { step: '1回目の言葉の判断テスト（休憩）', on_finish: () => setStep('1回目の言葉の判断テスト（後半）') });
+  const writingIntro = screen('次は書く課題です', `
+    <p>1回目の言葉の判断テストは終わりです。</p>
+    <p>次の画面の説明を読み、3つの質問に答えて、キーボードで文章を書いてください。</p>
+    <p>${Math.round(WRITING.MIN_SECONDS / 60)}分たつと、次へ進めるようになります。</p>`, { step: '書く課題' });
+  const t2Intro = screen('これから2回目の言葉の判断テストを行います', `
+    <p>書く課題は終わりです。ありがとうございました。</p>
+    <p>やり方は1回目と同じです。前半と後半に分かれていて（各${t2b1.length}回）、間に休憩があります。</p>
     <p>左右の人差し指を <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>
-    <p>${keyText}</p><p>2つのパートに分かれています（各${n2}回）。</p>`);
-  const t2Rest = space(`<p>前半が終わりました。少し休憩してください。</p><p>${keyText}</p><p>後半を始めます。</p>`);
+    <p style="text-align:center">${keyText}</p>`,
+    { step: '2回目の言葉の判断テスト', on_finish: () => setStep('2回目の言葉の判断テスト（前半）') });
+  const t2Rest = screen('言葉の判断テストの前半が終わりました。<br>休憩してください', `
+    <p>準備ができたら、後半を始めます。</p>
+    <p style="text-align:center">${keyText}</p>`,
+    { step: '2回目の言葉の判断テスト（休憩）', on_finish: () => setStep('2回目の言葉の判断テスト（後半）') });
+  const regretIntro = screen('2回目の言葉の判断テストは終わりです', `
+    <p>最後に、さきほど思い出した経験について、いくつかの質問に答えてください。</p>`, { step: '最後の質問' });
+  const regretBlock = isExp ? [regretIntro, regretScale] : [];
 
+  // ---- 送信・終了 ----
   const sendingScreen = {
     type: jsPsychHtmlKeyboardResponse,
     stimulus: '<p>データを送信しています。ページを閉じずにお待ちください…</p>',
     choices: 'NO_KEYS', trial_duration: 300,
-    on_start: () => showAbort(false)
+    on_start: () => { showAbort(false); setStep('送信中'); }
   };
 
   const saveData = {
@@ -511,7 +604,10 @@ function runTask() {
     data: { task: 'save' }
   };
 
-  const fullscreenOff = { type: jsPsychFullscreen, fullscreen_mode: false, delay_after: 0 };
+  const fullscreenOff = {
+    type: jsPsychFullscreen, fullscreen_mode: false, delay_after: 0,
+    on_start: () => showProgress(false)
+  };
 
   const endScreen = {
     type: jsPsychHtmlKeyboardResponse,
@@ -530,8 +626,8 @@ function runTask() {
   };
 
   jsPsych.run([
-    preload, fullscreenOn, instructions,
-    { timeline: makeTrialTimeline(true), timeline_variables: practice },
+    preload, fullscreenOn, explain1, explain2,
+    practiceIntro, block(practice, true),
     t1Intro, block(t1b1), t1Rest, block(t1b2),
     writingIntro, writing,
     t2Intro, block(t2b1), t2Rest, block(t2b2),
@@ -568,7 +664,7 @@ function buildPayload() {
   };
 }
 
-// 送信に失敗したときのためのCSV保存（語彙判断の全試行と、記述内容の2ファイル）
+// 送信に失敗したときのためのCSV保存（言葉の判断テストの全試行と、書く課題・質問紙の2ファイル）
 window.downloadBackup = function () {
   const rows = getRows();
   const header = Object.keys(rows[0]);
