@@ -538,7 +538,18 @@ function runTask() {
     scale_width: 760,
     data: { task: 'regret_scale' },
     on_start: () => setStep('最後の質問'),
-    on_load: () => window.scrollTo(0, 0),
+    on_load: () => {
+      // 質問文と7つの選択肢を1問ずつ四角の枠で囲む
+      document.querySelectorAll('.jspsych-survey-likert-statement').forEach(st => {
+        const opts = st.nextElementSibling;
+        const box = document.createElement('div');
+        box.className = 'likert-box';
+        st.parentNode.insertBefore(box, st);
+        box.appendChild(st);
+        if (opts && opts.classList.contains('jspsych-survey-likert-opts')) box.appendChild(opts);
+      });
+      window.scrollTo(0, 0);
+    },
     on_finish: d => {
       const r = {};
       REGRET_SCALE.items.forEach(it => { r[it.id] = Number(d.response[it.id]) + 1; });   // 0〜6 → 1〜7

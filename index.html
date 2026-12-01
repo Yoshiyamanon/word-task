@@ -42,7 +42,11 @@
     .consent-check input { width: 18px; height: 18px; margin-top: 5px; }
     .jspsych-btn:disabled { opacity: 0.4; cursor: not-allowed; }
     #jspsych-target { height: 100vh; }
-    .jspsych-survey-likert-statement { font-size: 17px; margin-top: 22px; text-align: center; }
+    .jspsych-survey-likert-statement { display: block; font-size: 17px; margin-top: 22px; text-align: center; }
+    /* 7件法の質問を1問ずつ四角の枠で囲む */
+    .likert-box { border: 2px solid #b5b5b5; border-radius: 10px; padding: 14px 16px 4px; margin: 16px auto; max-width: 800px; box-sizing: border-box; }
+    .likert-box .jspsych-survey-likert-statement { margin-top: 0; }
+    .likert-box .jspsych-survey-likert-opts { margin: 10px auto 0; padding-bottom: 10px !important; }
     .jspsych-survey-likert-opts label { font-size: 13px; line-height: 1.3; }
 
     /* 大きい見出しの画面 */
@@ -81,12 +85,12 @@
 </head>
 <body>
   <div id="jspsych-target"></div>
-  <script src="participants.js?v=202612011832"></script>
-  <script src="consent.js?v=202612011832"></script>
-  <script src="writing.js?v=202612011832"></script>
-  <script src="regret_scale.js?v=202612011832"></script>
-  <script src="menus.js?v=202612011832"></script>
-  <script src="stimuli.js?v=202612011832"></script>
-  <script src="experiment.js?v=202612011832"></script>
+  <script src="participants.js?v=202612011835"></script>
+  <script src="consent.js?v=202612011835"></script>
+  <script src="writing.js?v=202612011835"></script>
+  <script src="regret_scale.js?v=202612011835"></script>
+  <script src="menus.js?v=202612011835"></script>
+  <script src="stimuli.js?v=202612011835"></script>
+  <script src="experiment.js?v=202612011835"></script>
 </body>
 </html>
