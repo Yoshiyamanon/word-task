@@ -671,11 +671,10 @@ function runTask() {
   const endScreen = {
     type: jsPsychHtmlKeyboardResponse,
     stimulus: () => sendStatus === 'ok'
-      ? `<div class="inst"><h2>実験は終了です</h2>
-          <p>ご協力ありがとうございました。データは正常に送信されました。</p>
-          <p>参加者番号：<b>${PARTICIPANT_ID}</b></p>
-          <p style="font-size:15px;color:#666">同意を取り消したい場合は、この番号を説明画面に書かれた問い合わせ先へ連絡してください。</p>
-          <p>このページを閉じてください。</p></div>`
+      ? `<div class="big">
+          <p class="big-title">実験はこれですべて終了しました。</p>
+          <p>ご多忙の中、実験にご協力いただき<br>ありがとうございました。</p>
+          <p style="font-size:15px;color:#666;margin-top:32px">このページを閉じてください。</p></div>`
       : `<div class="inst"><h2>実験は終了です</h2>
           <p style="color:#dc2626">データの自動送信に失敗しました。</p>
           <p>お手数ですが、下のボタンでファイルを保存し、実験者に送ってください。</p>
