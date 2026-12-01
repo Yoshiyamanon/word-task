@@ -356,13 +356,15 @@ function runTask() {
     const k = keysFor(block);
     return `単語なら <kbd>${k.word.toUpperCase()}</kbd> キー、単語でなければ <kbd>${k.nonword.toUpperCase()}</kbd> キー`;
   };
-  // 後半でキーが入れかわることを大きく知らせる
-  const switchNotice = `
-    <div style="border:3px solid #dc2626;border-radius:10px;padding:12px 16px;margin:14px 0;text-align:center;background:#fef2f2">
-      <p style="font-size:24px;font-weight:bold;color:#b91c1c;margin:0 0 6px">後半は、キーの割り当てが入れかわります</p>
-      <p style="font-size:20px;margin:0">前半：${keyText(1)}</p>
-      <p style="font-size:22px;margin:4px 0 0"><b>後半：${keyText(2)}</b></p>
+  // テスト（練習・前半・後半）の前に毎回、そのときのキーを大きく示す（F→Jの順に書く）
+  const keyBig = block => {
+    const k = keysFor(block);
+    const name = key => key === k.word ? '単語' : '非単語';
+    const L = CONFIG.KEY_LEFT, R = CONFIG.KEY_RIGHT;
+    return `<div style="border:3px solid #4a6fa5;border-radius:10px;padding:12px 16px;margin:16px auto;text-align:center;background:#eef3fb;max-width:520px">
+      <p style="font-size:30px;font-weight:bold;margin:0"><kbd>${L.toUpperCase()}</kbd> ＝ ${name(L)}、<kbd>${R.toUpperCase()}</kbd> ＝ ${name(R)} です</p>
     </div>`;
+  };
 
   // スペースキーで進む画面（title を大きく表示）
   const screen = (title, body = '', opts = {}) => ({
@@ -589,23 +591,22 @@ function runTask() {
   const explain2 = screen('言葉の判断テストのやり方', `
     <p>画面の中央に「＋」が出たあと、<b>食べ物の写真</b>が表示され、続いて<b>ひらがなの文字列</b>が表示されます。</p>
     <p>その文字列が<b>日本語の単語かどうか</b>を、できるだけ<b>速く・正確に</b>判断してください。</p>
-    <p style="font-size:20px;text-align:center;margin:18px 0">${keyText(1)}</p>
     <p>写真には反応する必要はありませんが、画面から目を離さないでください。</p>
-    <p><b>前半と後半で、キーの割り当てが入れかわります。</b>後半が始まる前にもう一度お知らせします。</p>
+    <p>どのキーで答えるかは、テストを始める前に毎回お知らせします。</p>
     <p>左右の人差し指を、それぞれ <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>`);
 
   // ---- 大きい見出しの画面 ----
   const practiceIntro = screen('今から練習を行います', `
     <p>本番の前に、練習を${practice.length}回行います。</p>
     <p>練習では、答えるたびに正解・不正解が表示されます。</p>
-    <p style="text-align:center">${keyText(0)}</p>`, { step: '練習' });
+    ${keyBig(0)}`, { step: '練習' });
   const t1Intro = screen('今から1回目の言葉の判断テストを行います', `
     <p>練習は終わりです。ここからは、正解・不正解は表示されません。</p>
     <p>前半と後半に分かれていて（各${t1b1.length}回）、間に休憩があります。</p>
-    <p style="text-align:center;font-size:20px">前半：${keyText(1)}</p>`, { on_finish: () => setStep('1回目の言葉の判断テスト（前半）') });
+    ${keyBig(1)}`, { on_finish: () => setStep('1回目の言葉の判断テスト（前半）') });
   const t1Rest = screen('言葉の判断テストの前半が終わりました。<br>休憩してください', `
-    ${switchNotice}
-    <p style="text-align:center">準備ができたら、後半を始めます。</p>`,
+    <p style="text-align:center">準備ができたら、後半を始めます。後半は次のキーで答えてください。</p>
+    ${keyBig(2)}`,
     { step: '1回目の言葉の判断テスト（休憩）', on_finish: () => setStep('1回目の言葉の判断テスト（後半）') });
   const writingIntro = screen('次は書く課題です', `
     <p>1回目の言葉の判断テストは終わりです。</p>
@@ -615,12 +616,11 @@ function runTask() {
     <p>書く課題は終わりです。ありがとうございました。</p>
     <p>やり方は1回目と同じです。前半と後半に分かれていて（各${t2b1.length}回）、間に休憩があります。</p>
     <p>左右の人差し指を <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>
-    <p style="text-align:center;font-size:20px">前半：${keyText(1)}</p>
-    <p style="text-align:center">1回目と同じように、後半でキーの割り当てが入れかわります。</p>`,
+    ${keyBig(1)}`,
     { step: '2回目の言葉の判断テスト', on_finish: () => setStep('2回目の言葉の判断テスト（前半）') });
   const t2Rest = screen('言葉の判断テストの前半が終わりました。<br>休憩してください', `
-    ${switchNotice}
-    <p style="text-align:center">準備ができたら、後半を始めます。</p>`,
+    <p style="text-align:center">準備ができたら、後半を始めます。後半は次のキーで答えてください。</p>
+    ${keyBig(2)}`,
     { step: '2回目の言葉の判断テスト（休憩）', on_finish: () => setStep('2回目の言葉の判断テスト（後半）') });
   const regretIntro = screen('2回目の言葉の判断テストは終わりです', `
     <p>最後に、さきほど思い出した経験について、いくつかの質問に答えてください。</p>`, { step: '最後の質問' });
