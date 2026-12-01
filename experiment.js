@@ -4,9 +4,9 @@
 // スプレッドシートに保存する。
 //
 // 流れ：説明と同意 → 参加者番号の入力 →
-//       1回目の言葉の判断テスト（練習＋前半・後半）→ 書く課題（群で内容が違う）→
+//       1回目の言葉の判断テスト（練習＋前半・後半）→ 記述課題（群で内容が違う）→
 //       2回目の言葉の判断テスト（前半・後半）→（実験群のみ）後悔の質問紙 → 送信
-// 参加者番号ごとの設定は participants.js、書く課題の文章は writing.js、
+// 参加者番号ごとの設定は participants.js、記述課題の文章は writing.js、
 // 後悔の質問紙は regret_scale.js に書く。
 // 画面は基本的にスペースキーで進む（後悔の質問紙の最後だけ「送信」ボタン）。
 //
@@ -151,7 +151,7 @@ let sendStatus = '';
 let aborted = false;
 let readyForTask = false;
 let WRITING_RESULT = {};
-let WRITING_ANSWERS = [];   // 書く課題の回答（質問ごと）
+let WRITING_ANSWERS = [];   // 記述課題の回答（質問ごと）
 let REGRET_RESULT = {};     // 後悔の質問紙の回答（実験群のみ）
 
 const SPACE_HINT = '<p class="space-hint"><kbd>スペース</kbd> キーを押すと次へ進みます</p>';
@@ -329,7 +329,7 @@ function runIntro() {
 }
 
 // =============================================================
-// 後半：1回目のテスト → 書く課題 → 2回目のテスト →（実験群）後悔の質問紙 → 送信
+// 後半：1回目のテスト → 記述課題 → 2回目のテスト →（実験群）後悔の質問紙 → 送信
 // =============================================================
 function runTask() {
   const replacements = buildReplacements();
@@ -338,7 +338,7 @@ function runTask() {
   const [t2b1, t2b2] = buildTaskTrials('2', replacements);
   const isExp = GROUP === 'exp';
 
-  // 進み具合の重み（1試行 = 1。書く課題 = 40、後悔の質問紙 = 10）
+  // 進み具合の重み（1試行 = 1。記述課題 = 40、後悔の質問紙 = 10）
   const W_WRITING = 40, W_REGRET = 10;
   PROGRESS.done = 0;
   PROGRESS.total = practice.length + t1b1.length + t1b2.length + W_WRITING + t2b1.length + t2b2.length + (isExp ? W_REGRET : 0);
@@ -441,7 +441,7 @@ function runTask() {
   }
   const block = (trials, feedback = false) => ({ timeline: makeTrialTimeline(feedback), timeline_variables: trials });
 
-  // ---- 書く課題（実験群：思い出して書く／統制群：説明を書く） ----
+  // ---- 記述課題（実験群：思い出して書く／統制群：説明を書く） ----
   const W = WRITING[GROUP] || WRITING.other;
   const fill = t => String(t).replace(/\{food\}/g, FOOD_NAME);
   const countChars = t => String(t || '').replace(/\s/g, '').length;
@@ -469,7 +469,7 @@ function runTask() {
     button_label: '次へ',
     autofocus: 'writing-q1',
     data: { task: 'writing' },
-    on_start: () => setStep('書く課題'),
+    on_start: () => setStep('記述課題'),
     on_load: () => {
       writingStart = performance.now();
       window.scrollTo(0, 0);
@@ -578,7 +578,7 @@ function runTask() {
     <div class="flow">
       <div class="flow-box"><b>1回目の<br>言葉の判断テスト</b><small>（途中に休憩あり）</small></div>
       <div class="flow-arrow">→</div>
-      <div class="flow-box"><b>書く課題</b><small>（約${Math.round(WRITING.MIN_SECONDS / 60)}分）</small></div>
+      <div class="flow-box"><b>記述課題</b><small>（約${Math.round(WRITING.MIN_SECONDS / 60)}分）</small></div>
       <div class="flow-arrow">→</div>
       <div class="flow-box"><b>2回目の<br>言葉の判断テスト</b><small>（途中に休憩あり）</small></div>
     </div>`;
@@ -608,12 +608,12 @@ function runTask() {
     <p>準備ができたら、後半を始めます。<br>後半は次のキーで答えてください。</p>
     ${keyBig(2)}`,
     { step: '1回目の言葉の判断テスト（休憩）', on_finish: () => setStep('1回目の言葉の判断テスト（後半）') });
-  const writingIntro = screen('次は書く課題です', `
+  const writingIntro = screen('次は記述課題です', `
     <p>1回目の言葉の判断テストは終わりです。</p>
     <p>次の画面の説明を読み、3つの質問に答えて、<br>キーボードで文章を書いてください。</p>
-    <p>${Math.round(WRITING.MIN_SECONDS / 60)}分たつと、次へ進めるようになります。</p>`, { step: '書く課題' });
+    <p>${Math.round(WRITING.MIN_SECONDS / 60)}分たつと、次へ進めるようになります。</p>`, { step: '記述課題' });
   const t2Intro = screen('これから2回目の言葉の判断テストを行います', `
-    <p>書く課題は終わりです。ありがとうございました。</p>
+    <p>記述課題は終わりです。ありがとうございました。</p>
     <p>やり方は1回目と同じです。<br>前半と後半に分かれていて（各${t2b1.length}回）、間に休憩があります。</p>
     <p>左右の人差し指を <kbd>${CONFIG.KEY_LEFT.toUpperCase()}</kbd> と <kbd>${CONFIG.KEY_RIGHT.toUpperCase()}</kbd> の上に置いてください。</p>
     ${keyBig(1)}`,
@@ -711,7 +711,7 @@ function buildPayload() {
   };
 }
 
-// 送信に失敗したときのためのCSV保存（言葉の判断テストの全試行と、書く課題・質問紙の2ファイル）
+// 送信に失敗したときのためのCSV保存（言葉の判断テストの全試行と、記述課題・質問紙の2ファイル）
 window.downloadBackup = function () {
   const rows = getRows();
   const header = Object.keys(rows[0]);
