@@ -232,7 +232,7 @@ function runIntro() {
   const consent = {
     type: jsPsychHtmlButtonResponse,
     stimulus: CONSENT_HTML +
-      '<p class="space-hint" id="consent-hint" style="color:#999">チェックを入れると、<kbd>スペース</kbd> キーで参加できます</p>',
+      '<p class="space-hint" id="consent-hint" style="color:#999;text-align:center">チェックを入れると、<kbd>スペース</kbd> キーで参加できます</p>',
     choices: ['同意して参加する', '参加しない'],
     data: { task: 'consent' },
     on_load: () => {
