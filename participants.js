@@ -12,6 +12,7 @@
 // （実験群25・統制群25。キー割り当ては各群の中で半々）。参加者には来た順に番号を渡す。
 // food・food_name・regret は、事前アンケートが届いたら書き足す（food が空の番号は課題を始められない）。
 // 実験写真は img/exp/<参加者番号>/01.jpg〜20.jpg に置く。
+// 写真が10枚のときは、01〜10 と同じ写真を 11〜20 にもコピーする（1枚の写真が単語と非単語に1回ずつ組み合わさる）。
 // ※ このファイルは公開されるので、氏名や学籍番号は書かないこと。
 // =============================================================
 const PARTICIPANTS = {
@@ -26,7 +27,7 @@ const PARTICIPANTS = {
   'A004': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
   'A005': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
   'A006': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
-  'A007': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
+  'A007': { group: 'exp', cb: '1', food: 'chocolate', food_name: 'チョコレート', regret: [] },
   'A008': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
   'A009': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
   'A010': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
