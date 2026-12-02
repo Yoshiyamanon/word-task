@@ -31,7 +31,7 @@ const PARTICIPANTS = {
   'A008': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
   'A009': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
   'A010': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
-  'A011': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A011': { group: 'exp', cb: '2', food: 'cupnoodle', food_name: 'カップ麺', regret: [] },
   'A012': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
   'A013': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
   'A014': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
