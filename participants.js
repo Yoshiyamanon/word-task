@@ -73,7 +73,7 @@ const PARTICIPANTS = {
   'A050': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
 // ---- A051〜A100（2026/12/4 追加。A001〜A050 と同じくブロックサイズ4のブロックランダム化（最後の2人は1対1）、乱数シード 20261204）----
   'A051': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
-  'A052': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
+  'A052': { group: 'exp', cb: '2', food: 'donut', food_name: 'ドーナツ', regret: [] },
   'A053': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
   'A054': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
   'A055': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
