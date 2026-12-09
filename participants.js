@@ -52,7 +52,7 @@ const PARTICIPANTS = {
   'A029': { group: 'ctrl', cb: '1', food: 'gohan', food_name: '白ごはん', regret: [], photos: 'A001' },
   'A030': { group: 'ctrl', cb: '2', food: 'gohan', food_name: '白米', regret: [], photos: 'A001' },
   'A031': { group: 'ctrl', cb: '2', food: 'karaage', food_name: '唐揚げ', regret: [] },
-  'A032': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
+  'A032': { group: 'ctrl', cb: '1', food: 'highball', food_name: 'ハイボール', regret: [] },
   'A033': { group: 'ctrl', cb: '2', food: 'gohan', food_name: '白米', regret: [], photos: 'A001' },
   'A034': { group: 'exp', cb: '1', food: 'icecream', food_name: 'アイスクリーム', regret: [], photos: 'A005' },
   'A035': { group: 'ctrl', cb: '1', food: 'kashipan', food_name: '菓子パン', regret: [], photos: 'A026' },
