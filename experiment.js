@@ -152,7 +152,8 @@ let aborted = false;
 let readyForTask = false;
 let WRITING_RESULT = {};
 let WRITING_ANSWERS = [];   // 記述課題の回答（質問ごと）
-let REGRET_RESULT = {};     // 後悔の質問紙の回答（実験群のみ）
+let REGRET_RESULT = {};
+let RATING_RESULT = [];     // 写真の事後評定（1枚1行）
 
 const SPACE_HINT = '<p class="space-hint"><kbd>スペース</kbd> キーを押すと次へ進みます</p>';
 
@@ -339,9 +340,9 @@ function runTask() {
   const isExp = GROUP === 'exp';
 
   // 進み具合の重み（1試行 = 1。記述課題 = 40、後悔の質問紙 = 10）
-  const W_WRITING = 40, W_REGRET = 10;
+  const W_WRITING = 40, W_REGRET = 10, W_RATING = 1;
   PROGRESS.done = 0;
-  PROGRESS.total = practice.length + t1b1.length + t1b2.length + W_WRITING + t2b1.length + t2b2.length + (isExp ? W_REGRET : 0);
+  PROGRESS.total = practice.length + t1b1.length + t1b2.length + W_WRITING + t2b1.length + t2b2.length + (isExp ? W_REGRET : 0) + 21 * W_RATING;
 
   document.getElementById('jspsych-target').innerHTML = '';   // 前半の画面を消してから作り直す
   jsPsych = initJsPsych({ display_element: 'jspsych-target' });
@@ -534,7 +535,7 @@ function runTask() {
       prompt: `<b>${it.text}</b>`, name: it.id, labels: REGRET_SCALE.labels, required: true
     })),
     randomize_question_order: REGRET_SCALE.randomize_order,
-    button_label: '送信',
+    button_label: '次へ',
     scale_width: 760,
     data: { task: 'regret_scale' },
     on_start: () => setStep('最後の質問'),
@@ -565,6 +566,7 @@ function runTask() {
 
   // ---- 読み込み・全画面 ----
   const allImages = [...new Set([...practice, ...t1b1, ...t1b2, ...t2b1, ...t2b2].map(t => t.prime_file).concat([expFile(1)]))];
+  // （写真の評定で使う写真も、ここで読み込まれる：実験写真01と統制写真20枚）
   const preload = {
     type: jsPsychPreload,
     images: allImages,
@@ -635,8 +637,18 @@ function runTask() {
     ${keyBig(2)}`,
     { step: '2回目の単語判断テスト（休憩）', on_finish: () => setStep('2回目の単語判断テスト（後半）') });
   const regretIntro = screen('2回目の単語判断テストは終わりです', `
-    <p>最後に、さきほど思い出した経験について、<br>いくつかの質問に答えてください。</p>`, { step: '最後の質問' });
+    <p>次に、さきほど思い出した経験について、<br>いくつかの質問に答えてください。</p>`, { step: '最後の質問' });
   const regretBlock = isExp ? [regretIntro, regretScale] : [];
+
+  // ---- 写真の事後評定（実験群・統制群とも最後に） ----
+  RATING_RESULT = [];
+  const rating = buildRatingTimeline(jsPsych,
+    { id: PARTICIPANT_ID, group: GROUP, food: EXP_FOOD, food_name: FOOD_NAME, photos: PHOTO_DIR, regret: REGRET_FOODS },
+    { results: RATING_RESULT, onStep: setStep });
+  rating.timeline.slice(2).forEach(t => { const f = t.on_finish; t.on_finish = d => { f(d); addProgress(W_RATING); }; });
+  const ratingIntroKey = screen(isExp ? '質問紙は終わりです' : '2回目の単語判断テストは終わりです', `
+    <p>最後に、テストで表示された食べ物の写真について、<br>いくつかの質問に答えてください。</p>
+    <p>ここからは<b>マウス</b>で答えます。</p>`, { step: '写真の評定' });
 
   // ---- 送信・終了 ----
   const sendingScreen = {
@@ -692,6 +704,7 @@ function runTask() {
     writingIntro, writing,
     t2Intro, block(t2b1), t2Rest, block(t2b2),
     ...regretBlock,
+    ratingIntroKey, ...rating.timeline,
     sendingScreen, saveData, fullscreenOff, endScreen
   ]);
 }
@@ -720,7 +733,8 @@ function buildPayload() {
     participant_id: PARTICIPANT_ID, group: GROUP, exp_food: EXP_FOOD,
     rows: getRows(),
     writing: { participant_id: PARTICIPANT_ID, group: GROUP, exp_food: EXP_FOOD, food_name: FOOD_NAME,
-               ...WRITING_RESULT, ...REGRET_RESULT }
+               ...WRITING_RESULT, ...REGRET_RESULT },
+    rating: RATING_RESULT
   };
 }
 
@@ -739,6 +753,10 @@ window.downloadBackup = function () {
   const w = buildPayload().writing;
   const wh = Object.keys(w);
   setTimeout(() => save(`writing_${PARTICIPANT_ID}.csv`, [wh.join(','), wh.map(h => esc(w[h])).join(',')].join('\n')), 500);
+  if (RATING_RESULT.length) {
+    const rh = Object.keys(RATING_RESULT[0]);
+    setTimeout(() => save(`rating_${PARTICIPANT_ID}.csv`, [rh.join(','), ...RATING_RESULT.map(r => rh.map(h => esc(r[h])).join(','))].join('\n')), 1000);
+  }
 };
 
 // ---------- 開始 ----------
