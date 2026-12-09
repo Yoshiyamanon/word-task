@@ -14,10 +14,10 @@ const RATING_QUESTIONS = [
 
 const RATING_INSTRUCTION = `
   <p>これから，先ほどの課題で表示された食べ物の写真について，いくつか質問をします。</p>
-  <p>はじめに，これから評価してもらう写真をすべて一覧で表示します。<br>全体をざっと見てから，評価を始めてください。</p>
-  <p>その後，写真が1枚ずつ表示されます。<br>それぞれの写真について，問1〜問6に答えてください。</p>
-  <p>正しい答え・まちがった答えはありません。<br>あまり深く考えず，感じたとおりに答えてください。</p>
-  <p><b>一度次の写真に進むと，前の写真には戻れません。</b></p>`;
+  <p>はじめに，これから評価してもらう写真をすべて一覧で表示します。全体をざっと見てから，評価を始めてください。</p>
+  <p>その後，写真が1枚ずつ表示されます。それぞれの写真について，問1〜問6に答えてください。</p>
+  <p>正しい答え・まちがった答えはありません。あまり深く考えず，感じたとおりに答えてください。</p>
+  <p>一度次の写真に進むと，前の写真には戻れません。</p>`;
 
 // 食べ物のキー → 日本語名
 const RATING_FOOD_JA = Object.fromEntries(Object.entries(FOOD_KEYS).map(([ja, key]) => [key, ja]));
@@ -72,8 +72,10 @@ function buildRatingTimeline(jsPsychInst, p, opts) {
 
   const intro = {
     type: jsPsychHtmlButtonResponse,
-    stimulus: `<div class="rt-wrap rt-inst"><h2>写真についての質問</h2>${RATING_INSTRUCTION}</div>`,
+    stimulus: `<div class="rt-wrap"><h1 class="rt-h1">回答のしかた</h1>
+      <div class="rt-card">${RATING_INSTRUCTION}</div></div>`,
     choices: ['写真の一覧を見る'],
+    button_html: '<button class="jspsych-btn rt-btn">%choice%</button>',
     on_start: () => { step('写真の評定'); window.scrollTo(0, 0); },
     data: { task: 'rating_intro' }
   };
@@ -81,44 +83,43 @@ function buildRatingTimeline(jsPsychInst, p, opts) {
   const overview = {
     type: jsPsychHtmlButtonResponse,
     stimulus: () => `<div class="rt-wrap">
-      <h2>評価してもらう写真（全${items.length}枚）</h2>
-      <p class="rt-note">全体をざっと見てから，下の「始める」ボタンを押してください。</p>
-      <div class="rt-grid">${order.map(i => `<img src="${items[i].file}" alt="">`).join('')}</div></div>`,
-    choices: ['始める'],
+      <h1 class="rt-h1">評価する写真の一覧（${items.length}枚）</h1>
+      <p>これから評価してもらう写真です。全体をざっと見てから，「評価を始める」を押してください。</p>
+      <div class="rt-grid">${order.map(i => `<div class="rt-thumb"><img src="${items[i].file}" alt=""></div>`).join('')}</div></div>`,
+    choices: ['評価を始める'],
+    button_html: '<button class="jspsych-btn rt-btn">%choice%</button>',
     on_start: () => window.scrollTo(0, 0),
     data: { task: 'rating_overview' }
   };
 
   const scale = q => `
     <div class="rt-q">
-      <p class="rt-qtext"><b>問${q.id.slice(1)}</b>　${q.text}</p>
-      <div class="rt-scale">
-        <span class="rt-end">${q.left}</span>
-        <div class="rt-points">
-          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `
-            <label><input type="radio" name="${q.id}" value="${n}" required><span>${n}</span></label>`).join('')}
-        </div>
-        <span class="rt-end">${q.right}</span>
+      <p class="rt-qtext"><span class="rt-qno">問${q.id.slice(1)}</span> ${q.text}</p>
+      <div class="rt-points">
+        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `
+          <label><input type="radio" name="${q.id}" value="${n}" required><span>${n}</span></label>`).join('')}
       </div>
+      <div class="rt-ends"><span>1：${q.left}</span><span>9：${q.right}</span></div>
     </div>`;
 
   const trials = order.map((idx, k) => ({
     type: jsPsychSurveyHtmlForm,
-    preamble: `<div class="rt-wrap"><p class="rt-count">${k + 1} / ${items.length} 枚目</p>
-      <img class="rt-photo" src="${items[idx].file}" alt=""></div>`,
+    preamble: `<div class="rt-wrap">
+      <p class="rt-count">写真 ${k + 1} / ${items.length}</p>
+      <div class="rt-bar"><div style="width:${Math.round((k + 1) / items.length * 100)}%"></div></div>
+      <div class="rt-photo-card"><img class="rt-photo" src="${items[idx].file}" alt=""></div></div>`,
     html: `<div class="rt-wrap rt-form">
       <div class="rt-q">
-        <p class="rt-qtext"><b>問1</b>　この写真の食べ物は何ですか。思いついた名前を書いてください。</p>
+        <p class="rt-qtext"><span class="rt-qno">問1</span> この写真の食べ物は何ですか。思いついた名前を書いてください。</p>
         <input type="text" name="q1" class="rt-text" required autocomplete="off">
       </div>
       ${RATING_QUESTIONS.map(scale).join('')}
-      <p class="rt-hint">※ すべての質問に答えると，次へ進めます。</p>
-      <p style="text-align:center"><button type="submit" class="jspsych-btn rt-next">${k + 1 < items.length ? '次の写真へ' : '回答を終える'}</button></p>
+      <p class="rt-submit"><button type="submit" class="jspsych-btn rt-btn">${k + 1 < items.length ? '次の写真へ' : '回答を終える'}</button></p>
+      <p class="rt-hint">「前の写真に戻る」ボタンはありません。すべての質問に答えると次に進めます。</p>
     </div>`,
     button_label: '次へ',
     on_start: () => window.scrollTo(0, 0),
     on_load: () => {
-      // Enterキーで先に進んでしまわないようにする
       const t = document.querySelector('.rt-text');
       if (t) t.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
     },

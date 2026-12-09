@@ -30,14 +30,15 @@ const intro = initJsPsych({
 const idForm = {
   type: jsPsychSurveyHtmlForm,
   preamble: () => `<div class="rt-wrap">
-      <h2>写真についての質問</h2>
-      <p>実験のときに伝えられた<b>参加者番号</b>を入力してください。</p>
-      ${idError ? `<p style="color:#dc2626">${idError}</p>` : ''}</div>`,
-  html: `<p style="text-align:center">
-      <input name="pid" type="text" autocomplete="off" required
-        style="font-size:22px;padding:8px 12px;width:220px;text-align:center"
-        value="${normId(params.get('id')).replace(/"/g, '')}"></p>
-    <p style="text-align:center"><button type="submit" class="jspsych-btn rt-next">次へ</button></p>`,
+      <h1 class="rt-h1">食べ物の写真についてのアンケート</h1>
+      <p>このアンケートは，先ほどの課題で表示された食べ物の写真について，いくつか質問をするものです。所要時間は10〜15分程度です。</p>
+      <p style="font-weight:bold;margin:18px 0 6px">参加者ID</p>
+      ${idError ? `<p style="color:#c8402c">${idError}</p>` : ''}</div>`,
+  html: `<div class="rt-wrap">
+      <input name="pid" type="text" autocomplete="off" required placeholder="例：A021" class="rt-text" style="width:320px"
+        value="${normId(params.get('id')).replace(/"/g, '')}">
+      <p class="rt-hint" style="margin-top:4px">名前などの個人情報は入力しないでください。</p>
+      <p class="rt-submit" style="margin-top:28px"><button type="submit" class="jspsych-btn rt-btn">次へ</button></p></div>`,
   on_finish: d => {
     const p = findP(d.response.pid);
     if (!p) idError = `「${normId(d.response.pid)}」は登録されていない番号です。もう一度確かめて入力してください。`;
@@ -77,13 +78,13 @@ function runRating() {
   const end = {
     type: jsPsychHtmlButtonResponse,
     stimulus: () => sendStatus === 'ok'
-      ? `<div class="rt-wrap"><h2>回答は以上です</h2>
-          <p>ご協力いただき，ありがとうございました。</p>
-          <p style="color:#666;font-size:15px">このページを閉じてください。</p></div>`
-      : `<div class="rt-wrap"><h2>回答は以上です</h2>
-          <p style="color:#dc2626">回答の自動送信に失敗しました。</p>
+      ? `<div class="rt-wrap"><p class="rt-count">完了</p><div class="rt-bar"><div style="width:100%"></div></div>
+          <h1 class="rt-h1">ご回答ありがとうございました</h1>
+          <p>これでアンケートは終わりです。画面を閉じてください。</p></div>`
+      : `<div class="rt-wrap"><h1 class="rt-h1">回答は以上です</h1>
+          <p style="color:#c8402c">回答の自動送信に失敗しました。</p>
           <p>お手数ですが，下のボタンでファイルを保存し，実験者に送ってください。</p>
-          <p><button class="jspsych-btn" onclick="downloadRating()">回答を保存する</button></p></div>`,
+          <p><button class="jspsych-btn rt-btn" onclick="downloadRating()">回答を保存する</button></p></div>`,
     choices: []
   };
   jsPsych.run([preload, ...rating.timeline, sending, save, end]);
