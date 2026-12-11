@@ -68,7 +68,7 @@ const PARTICIPANTS = {
   'A045': { group: 'ctrl', cb: '1', food: 'gohan', food_name: '白ごはん', regret: [], photos: 'A001' },
   'A046': { group: 'ctrl', cb: '2', food: 'gohan', food_name: '白ごはん', regret: [], photos: 'A001' },
   'A047': { group: 'exp', cb: '1', food: '', food_name: '', regret: [] },
-  'A048': { group: 'ctrl', cb: '2', food: '', food_name: '', regret: [] },
+  'A048': { group: 'ctrl', cb: '2', food: 'chips', food_name: 'チップスター', regret: [] },
   'A049': { group: 'exp', cb: '2', food: '', food_name: '', regret: [] },
   'A050': { group: 'ctrl', cb: '1', food: '', food_name: '', regret: [] },
 // ---- A051〜A100（2026/12/4 追加。A001〜A050 と同じくブロックサイズ4のブロックランダム化（最後の2人は1対1）、乱数シード 20261204）----
