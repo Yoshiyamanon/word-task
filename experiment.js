@@ -342,7 +342,7 @@ function runTask() {
   // 進み具合の重み（1試行 = 1。記述課題 = 40、後悔の質問紙 = 10）
   const W_WRITING = 40, W_REGRET = 10, W_RATING = 1;
   PROGRESS.done = 0;
-  PROGRESS.total = practice.length + t1b1.length + t1b2.length + W_WRITING + t2b1.length + t2b2.length + (isExp ? W_REGRET : 0) + 21 * W_RATING;
+  PROGRESS.total = practice.length + t1b1.length + t1b2.length + W_WRITING + t2b1.length + t2b2.length + (isExp ? W_REGRET : 0) + 20 * W_RATING;
 
   document.getElementById('jspsych-target').innerHTML = '';   // 前半の画面を消してから作り直す
   jsPsych = initJsPsych({ display_element: 'jspsych-target' });
@@ -645,9 +645,9 @@ function runTask() {
   const rating = buildRatingTimeline(jsPsych,
     { id: PARTICIPANT_ID, group: GROUP, food: EXP_FOOD, food_name: FOOD_NAME, photos: PHOTO_DIR, regret: REGRET_FOODS },
     { results: RATING_RESULT, onStep: setStep });
-  rating.timeline.slice(2).forEach(t => { const f = t.on_finish; t.on_finish = d => { f(d); addProgress(W_RATING); }; });
+  rating.trials.forEach(t => { const f = t.on_finish; t.on_finish = d => { f(d); addProgress(W_RATING); }; });
   const ratingIntroKey = screen(isExp ? '質問紙は終わりです' : '2回目の単語判断テストは終わりです', `
-    <p>最後に、テストで表示された食べ物の写真について、<br>いくつかの質問に答えてください。</p>
+    <p>最後に、テストで表示された食べ物の写真について、<br>質問に答えてください。</p>
     <p>ここからは<b>マウス</b>で答えます。</p>`, { step: '写真の評定' });
 
   // ---- 送信・終了 ----
