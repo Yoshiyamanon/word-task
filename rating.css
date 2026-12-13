@@ -34,8 +34,3 @@
   .rt-points label { width: 30px; }
   .rt-ends { width: 100%; }
 }
-/* 2026/12/14 はい／いいえ の2択 */
-.rt-yn { display: flex; gap: 14px; margin-top: 4px; }
-.rt-yn label { display: flex; align-items: center; gap: 8px; border: 2px solid #ccc; border-radius: 10px; padding: 10px 30px; font-size: 18px; font-weight: bold; cursor: pointer; }
-.rt-yn label:has(input:checked) { border-color: #c8402c; background: #fbeeea; }
-.rt-yn input { width: 20px; height: 20px; margin: 0; accent-color: #c8402c; cursor: pointer; }

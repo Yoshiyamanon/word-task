@@ -1,19 +1,22 @@
 // =============================================================
-// 写真の事後アンケート（統制写真20枚 × 1問「食べ過ぎて後悔したことはありますか」はい／いいえ）
-//   2026/12/14 変更：実験写真・問1〜5・写真の一覧の画面をなくした
+// 写真の事後評定（21枚：実験写真1枚＋その人が実際に見た統制写真20枚）
 //   ・実験の最後（index.html）と、事後評定だけのページ（rating.html）の両方で使う
 //   ・必要なもの：stimuli.js（FOOD_KEYS など）、menus.js（MENUS）
 // =============================================================
 
-// 質問は1つだけ（はい／いいえ）。
-//   目的：統制写真の中に「食べ過ぎて後悔したことがある食べ物」がないかを確かめ、
-//         「はい」の写真を分析から除く。
-const RATING_QUESTION = 'この食べ物を食べ過ぎて，後悔したことはありますか。';
+const RATING_QUESTIONS = [
+  { id: 'q2', text: 'この写真が何の食べ物か，どのくらい分かりやすいですか。', left: 'まったく分かりにくい', right: '非常に分かりやすい' },
+  { id: 'q3', text: 'この食べ物が，どのくらい好きですか。', left: 'まったく好きではない', right: '非常に好き' },
+  { id: 'q4', text: '今，この食べ物を，どのくらい食べたいですか。', left: 'まったく食べたくない', right: '非常に食べたい' },
+  { id: 'q5', text: 'この食べ物に，どのくらいなじみがありますか（ふだん目にしたり，食べたりしますか）。', left: 'まったくなじみがない', right: '非常になじみがある' },
+  { id: 'q6', text: 'この食べ物を食べ過ぎて，後悔したことがどのくらいありますか。', left: 'まったくない', right: '非常によくある' }
+];
 
-const RATING_INSTRUCTION = (taskWord = '先ほどの課題') => `
-  <p>これから，${taskWord}で表示された食べ物の写真について，質問をします。</p>
-  <p>写真が1枚ずつ，全部で20枚表示されます。それぞれの写真について，<br><b>「この食べ物を食べ過ぎて，後悔したことはありますか」</b>に，<br>「はい」か「いいえ」で答えてください。</p>
-  <p>正しい答え・まちがった答えはありません。あまり深く考えず，思ったとおりに答えてください。</p>
+const RATING_INSTRUCTION = `
+  <p>これから，先ほどの課題で表示された食べ物の写真について，いくつか質問をします。</p>
+  <p>はじめに，これから評価してもらう写真をすべて一覧で表示します。全体をざっと見てから，評価を始めてください。</p>
+  <p>その後，写真が1枚ずつ表示されます。それぞれの写真について，問1〜問6に答えてください。</p>
+  <p>正しい答え・まちがった答えはありません。あまり深く考えず，感じたとおりに答えてください。</p>
   <p>一度次の写真に進むと，前の写真には戻れません。</p>`;
 
 // 食べ物のキー → 日本語名
@@ -37,13 +40,17 @@ function ratingReplacements(expFood, regretFoods) {
   return { controlKeys: [...controlKeys], map };
 }
 
-// 評定する20枚（その人が課題で実際に見た統制写真だけ。実験写真は出さない）
+// 評定する21枚
 // p = participants.js の1人分（id を足したもの）
 function buildRatingItems(p) {
   const expFood = p.food || '';
   const regret = Array.isArray(p.regret) ? p.regret : [];
+  const dir = p.photos || p.id;
   const { controlKeys, map } = ratingReplacements(expFood, regret);
-  const items = [];
+  const items = [{
+    kind: 'exp', food_key: expFood, name: p.food_name || RATING_FOOD_JA[expFood] || expFood,
+    file: `img/exp/${dir}/01.jpg`, replaced_from: ''
+  }];
   controlKeys.forEach(orig => {
     const key = map[orig] || orig;
     items.push({
@@ -66,12 +73,34 @@ function buildRatingTimeline(jsPsychInst, p, opts) {
   const intro = {
     type: jsPsychHtmlButtonResponse,
     stimulus: `<div class="rt-wrap"><h1 class="rt-h1">回答のしかた</h1>
-      <div class="rt-card">${RATING_INSTRUCTION(opts.taskWord)}</div></div>`,
-    choices: ['回答を始める'],
+      <div class="rt-card">${RATING_INSTRUCTION}</div></div>`,
+    choices: ['写真の一覧を見る'],
     button_html: '<button class="jspsych-btn rt-btn">%choice%</button>',
-    on_start: () => { step('写真の質問'); window.scrollTo(0, 0); },
+    on_start: () => { step('写真の評定'); window.scrollTo(0, 0); },
     data: { task: 'rating_intro' }
   };
+
+  const overview = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: () => `<div class="rt-wrap">
+      <h1 class="rt-h1">評価する写真の一覧（${items.length}枚）</h1>
+      <p>これから評価してもらう写真です。全体をざっと見てから，「評価を始める」を押してください。</p>
+      <div class="rt-grid">${order.map(i => `<div class="rt-thumb"><img src="${items[i].file}" alt=""></div>`).join('')}</div></div>`,
+    choices: ['評価を始める'],
+    button_html: '<button class="jspsych-btn rt-btn">%choice%</button>',
+    on_start: () => window.scrollTo(0, 0),
+    data: { task: 'rating_overview' }
+  };
+
+  const scale = q => `
+    <div class="rt-q">
+      <p class="rt-qtext"><span class="rt-qno">問${q.id.slice(1)}</span> ${q.text}</p>
+      <div class="rt-points">
+        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `
+          <label><input type="radio" name="${q.id}" value="${n}" required><span>${n}</span></label>`).join('')}
+      </div>
+      <div class="rt-ends"><span>1：${q.left}</span><span>9：${q.right}</span></div>
+    </div>`;
 
   const trials = order.map((idx, k) => ({
     type: jsPsychSurveyHtmlForm,
@@ -81,31 +110,33 @@ function buildRatingTimeline(jsPsychInst, p, opts) {
       <div class="rt-photo-card"><img class="rt-photo" src="${items[idx].file}" alt=""></div></div>`,
     html: `<div class="rt-wrap rt-form">
       <div class="rt-q">
-        <p class="rt-qtext">${RATING_QUESTION}</p>
-        <div class="rt-yn">
-          <label><input type="radio" name="q6" value="はい" required><span>はい</span></label>
-          <label><input type="radio" name="q6" value="いいえ" required><span>いいえ</span></label>
-        </div>
+        <p class="rt-qtext"><span class="rt-qno">問1</span> この写真の食べ物は何ですか。思いついた名前を書いてください。</p>
+        <input type="text" name="q1" class="rt-text" required autocomplete="off">
       </div>
+      ${RATING_QUESTIONS.map(scale).join('')}
       <p class="rt-submit"><button type="submit" class="jspsych-btn rt-btn">${k + 1 < items.length ? '次の写真へ' : '回答を終える'}</button></p>
-      <p class="rt-hint">「前の写真に戻る」ボタンはありません。「はい」か「いいえ」を選ぶと次に進めます。</p>
+      <p class="rt-hint">「前の写真に戻る」ボタンはありません。すべての質問に答えると次に進めます。</p>
     </div>`,
     button_label: '次へ',
     on_start: () => window.scrollTo(0, 0),
+    on_load: () => {
+      const t = document.querySelector('.rt-text');
+      if (t) t.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+    },
     data: { task: 'rating' },
     on_finish: d => {
       const it = items[idx];
       const r = d.response || {};
       results.push({
         participant_id: p.id, group: p.group || '',
-        photo_name: it.name, photo_kind: '統制',
+        photo_name: it.name, photo_kind: it.kind === 'exp' ? '実験' : '統制',
         order: k + 1, photo_file: it.file, replaced_from: it.replaced_from,
-        q1: '', q2: '', q3: '', q4: '', q5: '', q6: r.q6 || '',
+        q1: r.q1 || '', q2: Number(r.q2), q3: Number(r.q3), q4: Number(r.q4), q5: Number(r.q5), q6: Number(r.q6),
         rt_sec: Math.round(d.rt / 1000),
         answered_at: new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })
       });
     }
   }));
 
-  return { timeline: [intro, ...trials], trials, count: items.length, images: items.map(it => it.file) };
+  return { timeline: [intro, overview, ...trials], images: items.map(it => it.file) };
 }

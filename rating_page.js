@@ -1,7 +1,7 @@
 // =============================================================
 // 写真の事後評定だけのページ（rating.html）
 //   すでに実験に参加した人が、あとから回答するためのページ
-//   流れ：参加者番号の入力 → 説明 → 統制写真20枚に1枚ずつ「はい／いいえ」で回答 → 送信 → 終了
+//   流れ：参加者番号の入力 → 説明 → 写真の一覧 → 21枚を1枚ずつ評定 → 送信 → 終了
 // =============================================================
 
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbybuoIjZTvLio_KO0jAK8dNuYZV890tM_V6Z1BjKusZK28pBn3D0N0IigivYyikRd3KHQ/exec';
@@ -31,7 +31,7 @@ const idForm = {
   type: jsPsychSurveyHtmlForm,
   preamble: () => `<div class="rt-wrap">
       <h1 class="rt-h1">食べ物の写真についてのアンケート</h1>
-      <p>このアンケートは，実験の課題で表示された食べ物の写真について，質問をするものです。全部で20枚，所要時間は3〜5分程度です。</p>
+      <p>このアンケートは，先ほどの課題で表示された食べ物の写真について，いくつか質問をするものです。所要時間は10〜15分程度です。</p>
       <p style="font-weight:bold;margin:18px 0 6px">参加者ID</p>
       ${idError ? `<p style="color:#c8402c">${idError}</p>` : ''}</div>`,
   html: `<div class="rt-wrap">
@@ -52,7 +52,7 @@ intro.run([{ timeline: [idForm], loop_function: () => !P }]);
 function runRating() {
   document.getElementById('jspsych-target').innerHTML = '';
   const jsPsych = initJsPsych({ display_element: 'jspsych-target' });
-  const rating = buildRatingTimeline(jsPsych, P, { results: RESULTS, taskWord: '実験の課題' });
+  const rating = buildRatingTimeline(jsPsych, P, { results: RESULTS });
 
   const preload = { type: jsPsychPreload, images: rating.images, message: '<p>写真を読み込んでいます…</p>' };
   const save = {
