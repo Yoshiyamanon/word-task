@@ -1,22 +1,19 @@
 // =============================================================
 // 写真の事後評定（21枚：実験写真1枚＋その人が実際に見た統制写真20枚）
-//   2026/12/14 食べ物の名前を書く問い（旧・問1）を削除。画面の問番号は1〜5、保存の列は q2〜q6 のまま
+//   2026/12/15 質問は「食べ過ぎて後悔したことがどのくらいあるか」（9段階）の1問だけにした。
+//              保存の列は q6 のみ。q1〜q5 は空白
 //   ・実験の最後（index.html）と、事後評定だけのページ（rating.html）の両方で使う
 //   ・必要なもの：stimuli.js（FOOD_KEYS など）、menus.js（MENUS）
 // =============================================================
 
 const RATING_QUESTIONS = [
-  { id: 'q2', text: 'この写真が何の食べ物か，どのくらい分かりやすいですか。', left: 'まったく分かりにくい', right: '非常に分かりやすい' },
-  { id: 'q3', text: 'この食べ物が，どのくらい好きですか。', left: 'まったく好きではない', right: '非常に好き' },
-  { id: 'q4', text: '今，この食べ物を，どのくらい食べたいですか。', left: 'まったく食べたくない', right: '非常に食べたい' },
-  { id: 'q5', text: 'この食べ物に，どのくらいなじみがありますか（ふだん目にしたり，食べたりしますか）。', left: 'まったくなじみがない', right: '非常になじみがある' },
   { id: 'q6', text: 'この食べ物を食べ過ぎて，後悔したことがどのくらいありますか。', left: 'まったくない', right: '非常によくある' }
 ];
 
 const RATING_INSTRUCTION = `
-  <p>これから，先ほどの課題で表示された食べ物の写真について，いくつか質問をします。</p>
+  <p>これから，先ほどの課題で表示された食べ物の写真について，質問をします。</p>
   <p>はじめに，これから評価してもらう写真をすべて一覧で表示します。全体をざっと見てから，評価を始めてください。</p>
-  <p>その後，写真が1枚ずつ表示されます。それぞれの写真について，問1〜問5に答えてください。</p>
+  <p>その後，写真が1枚ずつ表示されます。それぞれの写真について，<b>「この食べ物を食べ過ぎて，後悔したことがどのくらいありますか」</b>に答えてください。</p>
   <p>正しい答え・まちがった答えはありません。あまり深く考えず，感じたとおりに答えてください。</p>
   <p>一度次の写真に進むと，前の写真には戻れません。</p>`;
 
@@ -95,7 +92,7 @@ function buildRatingTimeline(jsPsychInst, p, opts) {
 
   const scale = (q, n) => `
     <div class="rt-q">
-      <p class="rt-qtext"><span class="rt-qno">問${n + 1}</span> ${q.text}</p>
+      <p class="rt-qtext">${q.text}</p>
       <div class="rt-points">
         ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `
           <label><input type="radio" name="${q.id}" value="${n}" required><span>${n}</span></label>`).join('')}
@@ -112,7 +109,7 @@ function buildRatingTimeline(jsPsychInst, p, opts) {
     html: `<div class="rt-wrap rt-form">
       ${RATING_QUESTIONS.map((q, n) => scale(q, n)).join('')}
       <p class="rt-submit"><button type="submit" class="jspsych-btn rt-btn">${k + 1 < items.length ? '次の写真へ' : '回答を終える'}</button></p>
-      <p class="rt-hint">「前の写真に戻る」ボタンはありません。すべての質問に答えると次に進めます。</p>
+      <p class="rt-hint">「前の写真に戻る」ボタンはありません。1〜9のどれかを選ぶと次に進めます。</p>
     </div>`,
     button_label: '次へ',
     on_start: () => window.scrollTo(0, 0),
@@ -129,7 +126,7 @@ function buildRatingTimeline(jsPsychInst, p, opts) {
         photo_name: it.name, photo_kind: it.kind === 'exp' ? '実験' : '統制',
         order: k + 1, photo_file: it.file, replaced_from: it.replaced_from,
         q1: '',   // 2026/12/14 食べ物の名前を書く問いは削除（シートの列は空白）
-        q2: Number(r.q2), q3: Number(r.q3), q4: Number(r.q4), q5: Number(r.q5), q6: Number(r.q6),
+        q2: '', q3: '', q4: '', q5: '', q6: Number(r.q6),
         rt_sec: Math.round(d.rt / 1000),
         answered_at: new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })
       });
